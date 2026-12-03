@@ -1,0 +1,39 @@
+# Optional context map for `pie sources context_text`. NOT RECOMMENDED - see
+# memory: pie-context-no-cellosaurus. `cellosaurus` is required and validated, and no
+# accession exists for primary human CD4+ T cells, so the placeholder fails on purpose.
+# Omit `contexts=` on pie prep instead; context still reaches the model via ctrl_means.
+# PIE's stimulation schema has no duration field, so 8h/48h live in name/description.
+
+contexts:
+  rest:
+    cellosaurus: TODO_NO_VALID_ACCESSION
+    stimulation: null
+  stim8hr:
+    cellosaurus: TODO_NO_VALID_ACCESSION
+    stimulation: tcr_cd28_8h
+  stim48hr:
+    cellosaurus: TODO_NO_VALID_ACCESSION
+    stimulation: tcr_cd28_48h
+
+stimulations:
+  tcr_cd28_8h:
+    name: Anti-CD3/anti-CD28 TCR stimulation, 8 hours
+    abbreviation: TCR/CD28 8h
+    family: T-cell receptor costimulation
+    receptors: [CD3D, CD3E, CD3G, CD247, CD28]
+    signaling: >-
+      TCR engagement via the CD3 complex with CD28 costimulation; LCK/ZAP70/LAT proximal
+      signalling into NFAT, NF-kB and AP-1.
+    description: >-
+      Early activation at 8 hours; immediate-early and early-activation response dominates.
+  tcr_cd28_48h:
+    name: Anti-CD3/anti-CD28 TCR stimulation, 48 hours
+    abbreviation: TCR/CD28 48h
+    family: T-cell receptor costimulation
+    receptors: [CD3D, CD3E, CD3G, CD247, CD28]
+    signaling: >-
+      TCR engagement via the CD3 complex with CD28 costimulation; LCK/ZAP70/LAT proximal
+      signalling into NFAT, NF-kB and AP-1.
+    description: >-
+      Sustained activation at 48 hours; proliferation and differentiation programs
+      established, giving a baseline distinct from 8 hours.

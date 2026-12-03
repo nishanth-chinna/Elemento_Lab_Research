@@ -1,0 +1,44 @@
+#!/bin/bash
+#SBATCH -J processing
+#SBATCH -p scu-cpu
+#SBATCH -t 24:00:00
+#SBATCH --mem-per-cpu=80GB
+#SBATCH -o %j.out
+#SBATCH -e %j.err
+
+echo "Starting my SLURM job."
+
+#cd /athena/cayuga_0014/scratch/nic4030/scripts/ctrl_scripts
+#cd /athena/cayuga_0014/scratch/nic4030/scripts/GSE119450_scripts
+#cd /athena/cayuga_0014/scratch/nic4030/scripts/marson2025_scripts
+#cd /athena/cayuga_0014/scratch/nic4030/scripts/other_scripts
+cd /athena/cayuga_0014/scratch/nic4030/scripts/GSE218985_scripts
+
+echo "Located correct directory"
+
+# Load necessary modules (e.g., CUDA, specific Python environments)
+module load anaconda3 # Example: Load anaconda
+
+echo "Loaded anaconda"
+
+source ~/.bashrc
+
+echo "Loaded bash"
+
+# Activate your environment if needed
+#conda activate /athena/cayuga_0014/scratch/nic4030/envs/non_scgpt
+conda activate /athena/cayuga_0014/scratch/nic4030/envs/scgpt_conda
+
+echo "Activated conda environment"
+
+# Run the python script
+#python3 preprocess.py
+#python3 preprocess_CD8.py
+#python3 preprocess_GSE119450.py
+python3 preprocess_GSE218985.py
+#python3 papalexi_processing.py
+#python3 filter_marson2025.py
+#python3 preprocess_marson2025.py
+#python3 preprocess_CD4.py
+#python3 marson_kd_analysis.py
+
