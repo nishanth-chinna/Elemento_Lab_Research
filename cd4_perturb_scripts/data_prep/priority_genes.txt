@@ -1,0 +1,144 @@
+# Curated knockout targets for the PRIORITY arm: one gene per line, grouped by the
+# signature its knockout is expected to move. Section header is "# <signature> <subgroup>";
+# subgroup is "-" outside the exhaustion arm. make_split_stratified.py stratifies on the subgroups,
+# so a pathway-related gene cannot land on both sides of the split.
+
+# exhaustion neg_regulators
+CBLB
+CISH
+CUL5
+DGKA
+DGKZ
+ELOB
+PTPN11
+PTPN2
+PTPN6
+RASA2
+RNF125
+SLA
+SLA2
+SOCS1
+SOCS3
+TCEB2
+TMEM222
+TNFAIP3
+UBASH3A
+ZC3H12A
+
+# exhaustion transcription_factors
+BATF
+EGR2
+EGR3
+EOMES
+FLI1
+ID2
+IRF4
+MAF
+NR4A1
+NR4A2
+NR4A3
+PRDM1
+TOX
+TOX2
+
+# exhaustion chromatin
+ARID1A
+BRD9
+DNMT3A
+EZH2
+KDM6B
+MED12
+RNF20
+SMARCB1
+SUV39H1
+TET2
+
+# exhaustion checkpoints
+BTLA
+CD101
+CD200R1
+CD38
+CTLA4
+ENTPD1
+HAVCR2
+LAG3
+PDCD1
+TIGIT
+VSIR
+
+# exhaustion other
+VHL
+
+# mem_eff -
+BACH2
+BCL6
+CCR7
+CD40LG
+CXCR3
+FOXO1
+FOXP1
+ID3
+IL2RA
+IL2RB
+IL2RG
+IL7R
+JAK1
+JAK3
+KLF2
+LEF1
+MYB
+SATB1
+SELL
+STAT5A
+STAT5B
+TBX21
+TCF7
+
+# cytotoxicity -
+CCL3
+CCL4
+GNLY
+GZMA
+GZMB
+GZMK
+IFNG
+IL12RB1
+IL12RB2
+NKG7
+PRF1
+RUNX3
+STAT4
+TNF
+ZEB2
+
+# treg -
+CBFB
+FOXP3
+IKZF2
+LRRC32
+RUNX1
+STUB1
+TNFRSF18
+USP22
+
+# tcr -
+BCL10
+CARD11
+CD247
+CD28
+CD5
+GRAP2
+ICOS
+ITK
+LAT
+LCK
+LCP2
+MALT1
+MEF2D
+PLCG1
+PRKCQ
+RELA
+RHOH
+SH2D1A
+VAV1
+ZAP70

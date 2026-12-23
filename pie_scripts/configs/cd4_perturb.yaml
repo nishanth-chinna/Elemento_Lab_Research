@@ -1,0 +1,17 @@
+# @package _global_
+# CD4 perturb-seq: rest / stim8hr / stim48hr as three PIE contexts, one raw-count h5ad each.
+# Not auto-discovered from here (pie composes configs from its install dir); the submit
+# scripts pass these as CLI overrides. Keep in sync.
+name: cd4_perturb
+
+obs:
+  context_col: condition
+  pert_col: perturbed_gene_name
+  pert_id_col: perturbed_gene_id
+  control_label: NTC
+  context_map: null
+  pert_format: gene
+
+# Use with label_format=pie_process (context from the DE parquet stem).
+label:
+  context_map: null
