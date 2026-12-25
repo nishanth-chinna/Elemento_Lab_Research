@@ -14,7 +14,7 @@ the single environment variable every script reads.
 |---|---|
 | **scGPT** | pretrained single-cell foundation model, can also include gene-text embeddings through scGenePT|
 | **STATE** | set-level transformer conditioned on basal cells (Arc Institute) |
-| **PIE** | knowledge-source model predicting per-gene differential expression |
+| **PIE** | knowledge-source model predicting per-gene differential expression (Arc Institute) |
 
 Baselines throughout: per-perturbation mean, per-context mean, gene-marginal,
 no-change, and linear.
