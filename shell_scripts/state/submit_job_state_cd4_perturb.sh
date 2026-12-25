@@ -102,7 +102,7 @@ BASE=$ROOT/scripts/state_scripts
 # feature vector, which is what allows STATE to say anything at all about a perturbation
 # held out of training. With the default one-hot, the perturbation only indexes a column of
 # pert_encoder.0.weight, so a held-out gene's column never gets a gradient and stays at
-# init -- measured on run state_cd4_perturb_stim8hr_v2_1e-4: column norms 1.1309 +/- 0.136
+# init -- measured on run models/stim8hr_v2: column norms 1.1309 +/- 0.136
 # for the 205 train perts vs 0.9038 +/- 0.015 for the 83 test perts, against the 0.9058
 # expected from untouched init (Mann-Whitney p = 3e-40). Build the file with
 # scripts/state_scripts/data_prep/build_pert_features.py, which refuses to emit partial coverage

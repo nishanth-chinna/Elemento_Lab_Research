@@ -222,7 +222,34 @@ logger.info('After filtering for pct_knockdown > 75, the following genes are pre
 kept = DE_adata.obs["target_contrast_gene_name"].unique()
 for g in ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","GZMB"]:
     logger.info([g, g in kept])
-reg_genes = [g for g in ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","GZMB"] if g in kept]
+# Force in every PROTECTED READOUT gene that is itself perturbed in the pool. These are the
+# self-knockdown positive controls: knock out a panel gene and the panel must move for a
+# known reason. They cannot bias the ranking -- luad_aucell_rank.py --exclude-panel-perts
+# drops panel-member perturbations from the result by construction. Falls back to the legacy
+# checkpoint set if the shared list is absent.
+def _protected_readouts_path():
+    """data/panels/ when the data tree is present, else the copy shipped in the repo."""
+    from pathlib import Path as _P
+    import os as _os
+    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = _P(__file__).resolve()
+    for up in (2, 3):
+        if len(here.parents) > up:
+            cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
+    cands.append(here.parent / "protected_readouts.txt")
+    for c in cands:
+        if c.is_file():
+            return c
+    return cands[0]
+
+_PROT_LIST = _protected_readouts_path()
+if _PROT_LIST.is_file():
+    _readouts = [l.strip() for l in open(_PROT_LIST) if l.strip() and not l.startswith("#")]
+else:
+    _readouts = ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","GZMB"]
+reg_genes = [g for g in _readouts if g in kept]
+logger.info(f"READOUT perturbations forced in: {len(reg_genes)}/{len(_readouts)} protected "
+            f"genes are perturbed in this pool -> {reg_genes}")
 
 logger.info(DE_adata.obs["n_total_genes_category"].value_counts())
 high_effect_perts = DE_adata.obs[DE_adata.obs["n_total_genes_category"] == ">10 DE genes"]["target_contrast_gene_name"].unique().tolist()
@@ -268,7 +295,7 @@ for g in reg_genes:
     ARM.setdefault(g, "priority")
 logger.info(f"total selected: {len(selected_perts)} "
             f"({len(priority_perts)} priority + {len(background_perts)} background"
-            f" + {len(set(reg_genes)-set(priority_perts)-set(background_perts))} legacy reg_genes)")
+            f" + {len(set(reg_genes)-set(priority_perts)-set(background_perts))} forced readouts)")
 logger.info(f"Selected perturbations for downstream analysis: {selected_perts}")
 logger.info(f"Total selected perturbations: {len(selected_perts)}")
 

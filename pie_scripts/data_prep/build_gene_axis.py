@@ -63,6 +63,22 @@ def de_gene_set(parquets: list[str], gene_col: str) -> set[str]:
     return out
 
 
+def _protected_readouts_path():
+    """data/panels/ when the data tree is present, else the copy shipped in the repo."""
+    from pathlib import Path as _P
+    import os as _os
+    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = _P(__file__).resolve()
+    for up in (2, 3):
+        if len(here.parents) > up:
+            cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
+    cands.append(here.parent / "protected_readouts.txt")
+    for c in cands:
+        if c.is_file():
+            return c
+    return cands[0]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--de-glob", required=True, help="DE parquets, e.g. '<dir>/de/*.parquet'")
@@ -71,7 +87,7 @@ def main() -> None:
     ap.add_argument("--gene-col", default="feature", help="pie_process label format")
     ap.add_argument("--protect", nargs="*", default=None, help="override the protected panel")
     ap.add_argument("--protect-file",
-                    default=os.environ.get("PROJECT_ROOT", ".") + "/data/panels/protected_readouts.txt",
+                    default=str(_protected_readouts_path()),
                     help="the shared protected readout list; all three models read this")
     a = ap.parse_args()
 

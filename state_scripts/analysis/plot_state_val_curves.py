@@ -19,15 +19,15 @@ ROOT = Path(__file__).resolve().parents[2]
 # tahoe_best lost on every metric and its run was deleted; its metrics.csv survives at
 # results/cd4_perturb/analysis/state/archive_tahoebest/version_0/ if the curve is needed again.
 RUNS = {
-    "state (1/1 enc-dec, 768)": "state_cd4_perturb_shared_1e-4_shared_state",
-    "protected axis (10,362 genes, batch 16)": "state_cd4_perturb_prot_cs_1e-4_protbatch16",
+    "state (1/1 enc-dec, 768)": "models/shared",
+    "protected axis (10,362 genes, batch 16)": "models/protected",
 }
 COL = {"state (1/1 enc-dec, 768)": "#2f6f9f",
        "protected axis (10,362 genes, batch 16)": "#c2522d"}
 
 
 def load(run):
-    f = glob.glob(str(ROOT / f"results/cd4_perturb/state/{run}/*/version_0/metrics.csv"))
+    f = glob.glob(str(ROOT / f"results/cd4_perturb/state/{run}/version_0/metrics.csv"))
     if not f:
         return None
     d = pd.read_csv(f[0])

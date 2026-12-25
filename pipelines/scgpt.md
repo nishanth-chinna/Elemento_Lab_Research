@@ -30,7 +30,7 @@ overwrite an existing tagged dataset unless `OVERWRITE=1`.
 | tag | what it is |
 |---|---|
 | *(empty)* | v1 — 240 perturbations, drawn at random within effect tiers |
-| `v2` | arm-aware re-filter, 306/298/289 perturbations, adds the curated priority arm |
+| `v2` | re-filter, 306/298/289 perturbations |
 | `v3` | the direction-table generation |
 | `v3pub` | **current.** Published lists only: no hand-curated gene protection |
 
@@ -40,33 +40,32 @@ overwrite an existing tagged dataset unless `OVERWRITE=1`.
 
 The filter draws a **stratified random subsample** of the gated perturbation pool — the same
 pool PIE and STATE use, but capped, because a single scGPT run takes nearly a day and the
-full pool is 5,745 perturbations against this arm's ~290.
+full pool is 5,745 perturbations against this arm's ~290. The caps are `N_HIGH/N_MED/N_LOW`,
+applied within DE-effect tiers; PIE and STATE lift them (`N_MED=N_LOW=100000`), scGPT cannot.
 
-The caps are `N_HIGH/N_MED/N_LOW`, applied within DE-effect tiers. PIE and STATE lift them
-(`N_MED=N_LOW=100000`); scGPT cannot afford to.
-
-A curated **priority arm** used to be layered on top, forcing in signature-relevant knockouts
-at a looser knockdown gate (`PRI_GATE_KD=55` vs the background's 75). It is **off by default
-now**. It existed to guarantee ground truth for the ~62 genes the confidence-weighted rho
-evaluation scored, and that evaluation is retired. With it on, scGPT trains on a *biased*
-subsample while the other two models use the pool in full, so the three stop being
-comparable. `INCLUDE_PRIORITY=1` restores it.
-
-What this costs: the wide pool already contains 79 of the 122 curated genes with no arm at
-all. The 43 it misses — PDCD1, CTLA4, TOX, TOX2, LAG3, TIGIT, ENTPD1, FOXP3, IFNG and the
-NR4A family among them — fail the screen's own gates rather than the sampling. PDCD1, CTLA4
-and HAVCR2 sit at `n_DE=1`: surface checkpoints that need ligand engagement, which an
-in-vitro screen with no PD-L1-bearing target cell cannot provide. No arm recovers those.
+On top of the random draw, **every protected readout gene that is itself perturbed in the
+pool is forced in** — 37 of the 72, of which a random draw catches ~6. These are the
+self-knockdown positive controls: knock out a panel gene and the panel must move for a known
+reason. They do not bias the ranking, because `--exclude-panel-perts` removes panel-member
+perturbations from the AUCell result by construction.
 
 ## Gene space
 
-`preprocess_cd4_perturb.py` keeps **HVG ∪ perturbed ∪ 40 protected readouts**:
+`preprocess_cd4_perturb.py` keeps **HVG ∪ perturbed ∪ 72 protected readouts**, read from
+`cd4_perturb_scripts/data_prep/protected_readouts.txt` — the one file all three models read,
+so their protected sets are identical by construction rather than kept in sync by hand:
 
-- `PUB39_READOUT` — 35 of the 39 genes in the published CD4 exhaustion signature
+- `PUB39` — 35 of the 39 genes in the published CD4 exhaustion signature
   (supp. table T4, same LUAD cohort this project transfers into). LIMS1, MYO7A, BHLHE40-AS1
   and LINC00892 are not in the reference; LRMP is queried as IRAG2 after the HGNC rename.
-- `REG8_READOUT` — the paper's canonical checkpoint set, plus ENTPD1.
-- Union after de-duplicating CTLA4, CXCL13, PDCD1 and TOX: **40 genes**.
+- `REG8` — the paper's canonical checkpoint set, plus ENTPD1 (9 genes).
+- `exh25`, `preexh25`, `exh_preexh25` — top 25 by donor-level pseudobulk DE (FDR<0.05, then
+  ranked on mean log1p-CP10K difference) for Exh, Pre-exh and pooled Exh+Pre-exh vs Naive/TCM.
+- `treg25` — the same procedure for Tregs vs Naive/TCM. Immunosuppressive Tregs are elevated
+  in preinvasive LUAD, so lowering this signature is favourable in its own right.
+- Union after de-duplication: **72 genes**. A gene being on the list does not make it a
+  candidate — these are readouts, and `--exclude-panel-perts` drops panel-member
+  perturbations from the ranking.
 
 `v3pub` removed the hand-curated protection on top of this, so 81 further genes — the TCR
 signalosome among them — now survive on HVG merit alone. Protection runs **before**
@@ -74,7 +73,8 @@ signalosome among them — now survive on HVG merit alone. Protection runs **bef
 protection can act (the v1 RPL13A failure).
 
 The resulting axis is ~5,200 genes per condition — the smallest of the three models
-(PIE 14,643, STATE 10,357). `n_hvg=5000` is scGenePT's convention, kept deliberately.
+(PIE's training axis is 15,054, STATE's 10,346; PIE's LUAD axis is 14,643 after intersecting
+with LUAD). `n_hvg=5000` is scGenePT's convention, kept deliberately.
 
 ## 4. Fine-tune
 

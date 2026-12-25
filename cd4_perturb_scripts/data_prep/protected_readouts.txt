@@ -1,0 +1,125 @@
+# PROTECTED READOUTS -- the genes every model's gene space must keep.
+#
+# WHY A PROTECTED LIST EXISTS
+# Each model selects its gene space by a criterion that is blind to the readout: scGPT and
+# STATE by expression variance (HVG), PIE by DE-testability. A gene can therefore be dropped
+# before anything is ever scored on it, and the failure is silent -- the run completes, the
+# CSVs look normal, and the panel is quietly scored on fewer genes. That happened in v1 with
+# RPL13A. Protection is applied BEFORE the min-cells cull for the same reason: a protected
+# gene expressed in <3 cells would otherwise be gone before protection could act.
+#
+# All three models read THIS FILE, so their protected sets are identical by construction
+# rather than by three lists being kept in sync by hand.
+#
+# WHAT IS IN IT, AND WHY
+#
+#   PUB39 (35 genes)
+#     The published CD4 exhaustion signature, supp. table T4 of the supervisor's paper, on
+#     the same LUAD cohort this project transfers into. The reportable signature: it was
+#     derived and published independently of anything here, so scoring on it cannot be
+#     accused of being tuned to this data. 35 of its 39 genes exist in the reference --
+#     LIMS1, MYO7A, BHLHE40-AS1 and LINC00892 do not, and LRMP is queried as IRAG2 after
+#     the HGNC rename.
+#
+#   REG8 (9 genes, includes ENTPD1)
+#     The paper's canonical checkpoint set plus ENTPD1. Protected as READOUTS, not as
+#     candidates: the gene space is fixed at preprocessing and baked into every checkpoint,
+#     so a gene left out now costs a full re-finetune to recover. Keeping them makes the
+#     panel choice an analysis decision rather than a preprocessing one.
+#
+#   exh25 (25 genes)
+#     Top 25 by donor-level pseudobulk DE, Exh vs Naive/TCM, FDR<0.05 then ranked on mean
+#     log1p-CP10K difference. Data-derived rather than published, and it is what the
+#     reported LUAD ranking is scored on. Ranking on log2FC or on FDR instead was tested and
+#     is worse: log2FC picks unexpressed genes (median expression rank 1,918 vs 138), FDR
+#     picks housekeeping (ACTB, COX8A, MYL6).
+#
+#   preexh25 / exh_preexh25 (25 each)
+#     The same procedure for Pre-exh vs Naive and for pooled Exh+Pre-exh vs Naive. Included
+#     so all four reported panels are fully scoreable in every model: PIE carries them on
+#     its DE-tested axis for free, and without protection scGPT and STATE would not.
+#
+#   treg25 (25 genes)
+#     Top 25 by the same procedure, Tregs vs Naive/TCM. Included because immunosuppressive
+#     Tregs are elevated in preinvasive LUAD, so lowering this signature is a favourable
+#     readout in its own right. The procedure recovers FOXP3, IL2RA, IKZF2, TNFRSF18, CTLA4,
+#     TIGIT and ICOS without being told to look for them.
+#
+# 72 unique genes after de-duplication.
+#
+# A gene being here does NOT make it a candidate. Perturbations OF these genes are forced
+# into the scGPT draw as self-knockdown positive controls, and luad_aucell_rank.py
+# --exclude-panel-perts removes them from the ranking, because knocking out a panel member
+# lowers the panel for purely arithmetic reasons.
+CXCL13
+PDCD1
+ALOX5AP
+FKBP5
+RBPJ
+NR3C1
+ID2
+ITM2A
+CCL4
+IRAG2
+RNF19A
+MTHFD2
+IFNG
+YWHAQ
+SMCO4
+RGS2
+RGS1
+IL6ST
+TOX
+BTLA
+CD200
+ZBED2
+TNFSF8
+CTLA4
+SNX9
+COTL1
+ITPR1
+DUSP4
+NAP1L4
+IL21
+CREG1
+SRGN
+DTHD1
+PTPN13
+TMEM243
+LAG3
+HAVCR2
+TIGIT
+LAYN
+ENTPD1
+TNFRSF18
+FABP5
+SLA
+NMB
+TNFRSF4
+MAF
+MT2A
+ICA1
+IQGAP1
+TOX2
+PMCH
+BATF
+PHACTR2
+CHN1
+PKM
+CD27
+IL2RA
+RTKN2
+FOXP3
+TNFRSF1B
+IKZF2
+LAIR2
+TBC1D4
+PMAIP1
+IL32
+TNFRSF9
+CTSC
+GBP5
+GBP2
+CARD16
+STAM
+ICOS

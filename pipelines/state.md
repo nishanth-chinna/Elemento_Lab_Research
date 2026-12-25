@@ -94,6 +94,9 @@ with `batch_key=cond`, then **forces in every perturbed gene and the PUB39 panel
 reconciled.
 
 Measured: **14 min, 70 GB peak** → 5,000 HVG + 5,357 forced = **10,357 genes**, PUB39 35/35.
+(That is the earlier PUB39-only axis. The current axis is 10,346 genes on the shared
+72-gene protected list — see [section 9](#9-protected-axis-rebuild-current). Numbers
+below that quote 10,357 describe the earlier build.)
 
 The forced set is not a formality: **5,357 of the 5,537 perturbed genes are absent from the
 top-5,000 HVGs**, so a plain `--num_hvgs 5000` run would leave almost every knockdown target
@@ -264,12 +267,16 @@ is not kept here.
 
 ## 9. Protected-axis rebuild (current)
 
-The trained wide run uses a gene axis of HVG + perturbed + PUB39 only -- it carries none of
-REG8 and none of the three 25-gene LUAD panels, so 20-22 of each 25 are missing and the
-AUCell readout cannot be computed on the same panels PIE uses. The rebuild widens the axis to
-HVG + perturbed + (PUB39 + REG8 + the three panels), 10,362 genes (+5, -0), after which all
-three panels are 25/25. Five genes are absent from the source entirely: BHLHE40-AS1, LIMS1,
-LINC00892, LRMP, MYO7A.
+The earlier wide run used a gene axis of HVG + perturbed + PUB39 only -- it carried none of
+REG8 and none of the 25-gene LUAD panels, so 20-22 of each 25 were missing and the AUCell
+readout could not be computed on the same panels PIE uses. The rebuild widens the axis to
+HVG + perturbed + the shared 72-gene protected list (PUB39 + REG8 + exh25 + preexh25 +
+exh_preexh25 + treg25), read from the same `protected_readouts.txt` that scGPT and PIE read.
+
+Measured result: **10,346 genes**, all 72 protected genes present, all four panels 25/25.
+That is 11 *fewer* than the old 10,357-gene axis, not more: this build also applies
+`--min-cells 3` (protected and perturbed genes exempt), which the old one did not, and the
+cull outweighs the genes protection adds.
 
 ```bash
 sbatch scripts/shell_scripts/state/submit_state_rebuild_protected.sh          # build, per condition
@@ -300,7 +307,7 @@ Retrain parameters follow Arc's own: `BATCH_SIZE=16`, `VAL_FREQ=2000`, 75,000 st
 
 - **STATE cannot predict perturbations held out of training.** The default one-hot makes a
   perturbation index a column of `pert_encoder.0.weight`; a held-out gene's column never
-  receives a gradient. Measured on `state_cd4_perturb_stim8hr_v2_1e-4`: column norms
+  receives a gradient. Measured on `models/stim8hr_v2`: column norms
   1.1309 ± 0.136 for 205 train perts vs 0.9038 ± 0.015 for 83 test perts, against 0.9058
   expected at init (Mann-Whitney p = 3e-40). The authors say so too (Cell 2026). A
   perturbation split therefore measures nothing. `PERT_FEATURES` (via

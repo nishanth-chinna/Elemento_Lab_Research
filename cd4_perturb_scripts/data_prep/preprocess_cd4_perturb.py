@@ -98,7 +98,22 @@ REG8_READOUT = ["LAG3", "PDCD1", "CTLA4", "HAVCR2", "TIGIT", "TOX", "LAYN", "CXC
                 "ENTPD1"]
 # Read from data/panels/protected_readouts.txt so scGPT, STATE and PIE protect exactly the
 # same genes. The two lists above are kept as the documented fallback if the file is absent.
-_PROT_FILE = Path(os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"
+def _protected_readouts_path():
+    """data/panels/ when the data tree is present, else the copy shipped in the repo."""
+    from pathlib import Path as _P
+    import os as _os
+    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = _P(__file__).resolve()
+    for up in (2, 3):
+        if len(here.parents) > up:
+            cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
+    cands.append(here.parent / "protected_readouts.txt")
+    for c in cands:
+        if c.is_file():
+            return c
+    return cands[0]
+
+_PROT_FILE = _protected_readouts_path()
 if _PROT_FILE.is_file():
     PROTECTED_READOUTS = [l.strip() for l in open(_PROT_FILE)
                           if l.strip() and not l.startswith("#")]

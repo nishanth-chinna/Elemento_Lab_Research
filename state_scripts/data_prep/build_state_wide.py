@@ -112,6 +112,22 @@ def read_subsample(path, n_target: int, seed: int, chunk: int = 100_000):
     return ad.AnnData(X=X, obs=obs.iloc[rows].copy(), var=var.copy())
 
 
+def _protected_readouts_path():
+    """data/panels/ when the data tree is present, else the copy shipped in the repo."""
+    from pathlib import Path as _P
+    import os as _os
+    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = _P(__file__).resolve()
+    for up in (2, 3):
+        if len(here.parents) > up:
+            cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
+    cands.append(here.parent / "protected_readouts.txt")
+    for c in cands:
+        if c.is_file():
+            return c
+    return cands[0]
+
+
 def stage_genes(a):
     import anndata as ad
     import scanpy as sc
@@ -121,7 +137,8 @@ def stage_genes(a):
     # PUB39 + REG8 checkpoints + the three 25-gene LUAD panels.
     keep_extra, pooled = set(PUB39), []
     if a.protect_file:
-        extra_prot = {l.strip() for l in open(a.protect_file) if l.strip()}
+        extra_prot = {l.strip() for l in open(a.protect_file)
+                      if l.strip() and not l.startswith("#")}
         keep_extra |= extra_prot
         print(f"[genes] protect-file {a.protect_file}: {len(extra_prot)} genes "
               f"({len(extra_prot - set(PUB39))} beyond PUB39)", flush=True)
@@ -161,7 +178,8 @@ def stage_genes(a):
           f"= {len(genes):,} -> {out}")
     print(f"[genes] PUB39 kept: {len(set(PUB39) & set(genes))}/{len(PUB39)}")
     if a.protect_file:
-        want = {l.strip() for l in open(a.protect_file) if l.strip()}
+        want = {l.strip() for l in open(a.protect_file)
+                      if l.strip() and not l.startswith("#")}
         miss = sorted(want - set(genes))
         print(f"[genes] protect-file kept: {len(want & set(genes))}/{len(want)}"
               + (f"   ABSENT FROM SOURCE: {miss}" if miss else ""))
@@ -215,7 +233,7 @@ def main():
     ap.add_argument("--condition", choices=list(CONDS))
     ap.add_argument("--gene-list", default=str(ROOT / "data/state_data/cd4_perturb_wide_gene_list.txt"))
     ap.add_argument("--protect-file",
-                    default=str(ROOT / "data/panels/protected_readouts.txt"),
+                    default=str(_protected_readouts_path()),
                     help="the shared protected readout list; all three models read this")
     ap.add_argument("--out-root", default=str(ROOT / "data" / "state_data"))
     ap.add_argument("--num-hvgs", type=int, default=5000)

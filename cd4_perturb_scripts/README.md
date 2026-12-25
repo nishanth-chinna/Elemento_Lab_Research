@@ -66,7 +66,7 @@ Independent of the above, and of each other.
 |---|---|
 | `filter_cd4_perturb_arms.py` | the arm-aware filter: a curated priority arm alongside a stratified-random background, with separate gates for each. Builds every tagged generation — `v2`, `v3` and `v3pub` |
 | `priority_genes.txt` | the curated knockout targets for the priority arm, grouped by signature and subgroup. Read by both scripts here; `make_split_stratified.py` stratifies on the subgroups |
-| `preprocess_cd4_perturb.py` | filtered h5ad → GEARS dataset. Holds the gene space: HVG ∪ perturbed ∪ the 40 protected readouts. `DATA_TAG` selects the generation and is threaded through every output path |
+| `preprocess_cd4_perturb.py` | filtered h5ad → GEARS dataset. Holds the gene space: HVG ∪ perturbed ∪ the 72 protected readouts in `protected_readouts.txt`. `DATA_TAG` selects the generation and is threaded through every output path |
 | `make_split_stratified.py` | stratified train/val/test split, written in the form GEARS installs |
 | `stamp_condition.py` | adds a categorical `condition` column to an existing h5ad in place, which `pie prep` needs as its context column |
 
