@@ -39,7 +39,7 @@ TOML=${TOML:-$DATA/$DS_NAME.toml}
 
 # Defaults track Arc's own README example for `state tx train`:
 #   data.kwargs.embed_key=X_hvg  training.max_steps=40000  training.batch_size=8  model=state
-# The 25k/16 run (models/shared) used the OLD defaults and is not
+# The 25k/16 run (shared) used the OLD defaults and is not
 # step-for-step comparable to anything launched after 2026-12-08.
 MAX_STEPS=${MAX_STEPS:-40000}
 BATCH_SIZE=${BATCH_SIZE:-8}      # cell SETS (x cell_set_len=512 cells), NOT cells
@@ -55,8 +55,13 @@ CONSECUTIVE=${CONSECUTIVE:-true}   # requires the sorted dataset; cell_load vali
 PREDICT_ONLY=${PREDICT_ONLY:-1}    # metrics come from cell-eval, not from predict
 RUN_SUFFIX=${RUN_SUFFIX:-}
 EXTRA_OVERRIDES=${EXTRA_OVERRIDES:-}
-NAME="${DS_NAME}_${LR}${RUN_SUFFIX}"
-RUN=$ROOT/results/cd4_perturb/state/state_$NAME
+# Layout: results/cd4_perturb/state/<name>/ -- name is <split> for a model and
+# <split>_<arm> for a baseline, so the name alone says which is which. `state tx train`
+# writes output_dir/name/, so setting output_dir to the state/ dir puts the run exactly one
+# level deep instead of the old state_<long>/<long>/ double nesting.
+RUN_NAME=${RUN_NAME:-${DS_NAME}_${LR}${RUN_SUFFIX}}
+NAME="$RUN_NAME"
+RUN=$ROOT/results/cd4_perturb/state
 
 CORES=$(nproc 2>/dev/null || echo 1)
 NUM_WORKERS=${NUM_WORKERS:-$(( CORES > 1 ? CORES - 2 : 1 ))}

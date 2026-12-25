@@ -31,9 +31,7 @@ def main():
                     help="comma-separated LUAD cell_type values to sample from; "
                          "default = the exhausted/pre-exhausted reported classes")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--run-dir", default=str(ROOT / "results/cd4_perturb/state/"
-                                                    "models/shared/"
-                                                    "cd4_perturb_shared_1e-4_shared_state"),
+    ap.add_argument("--run-dir", default=str(ROOT / "results/cd4_perturb/state/shared"),
                     help="trained run dir; its pert_onehot_map.pt defines the vocabulary")
     ap.add_argument("--candidates-only", action="store_true",
                     help="use the 62-gene curated list instead of the full vocabulary")

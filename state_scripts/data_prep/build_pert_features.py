@@ -8,7 +8,7 @@ one-hot indexes a column of `pert_encoder.0.weight` (768 x n_perts). A perturbat
 never appears in a training batch never receives a gradient, so its column stays at
 initialisation and the model has no information about it at all.
 
-Measured on the 2026-11-09 full v2 run (results/cd4_perturb/state/models/stim8hr_v2,
+Measured on the 2026-11-09 full v2 run (results/cd4_perturb/state/stim8hr_v2,
 2400 steps): pert_encoder column norms were 1.1309 +/- 0.136 for the 205 TRAIN
 perturbations but 0.9038 +/- 0.015 for the 83 TEST and 0.9011 +/- 0.016 for the 23 VAL --
 sitting exactly on the 0.9058 expected from the untouched U(-1/sqrt(312)) init

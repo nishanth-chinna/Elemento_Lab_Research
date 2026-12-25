@@ -36,7 +36,7 @@ that script imports `scoring.py`.
 | 5 | TOML | `make_cellsplit_state_wide.py --stage toml` | `.../cd4_perturb_wide_cs.toml` |
 | 5b | **Sort** | `state_scripts/data_prep/sort_state_h5ad.py` | `.../cd4_perturb_wide_cs_sorted/` |
 | 5c | X_hvg | `state_scripts/data_prep/add_xhvg_state.py` (`--stage hvg`, then `build`) | `.../cd4_perturb_wide_cs_hvg/` — the dir training reads |
-| 6 | Train | `shell_scripts/state/submit_state_wide.sh train` | `results/cd4_perturb/state/state_<name>/` |
+| 6 | Train | `shell_scripts/state/submit_state_wide.sh train` | `results/cd4_perturb/state/<RUN_NAME>/` |
 | 7 | Predict | `shell_scripts/state/submit_state_wide.sh predict` | `<run>/<name>/` predictions |
 | 8 | Evaluate | `shell_scripts/analysis/submit_celleval_baseline.sh` | cell-eval tables |
 
@@ -200,8 +200,15 @@ MAX_STEPS=200 VAL_FREQ=100 RUN_SUFFIX=_SMOKE \
 
 `MAX_STEPS=25000`, `BATCH_SIZE=16`, `VAL_FREQ=1000`, `VAL_SUBSAMPLE=0.05`,
 `CONSECUTIVE=true`, `DS_NAME=cd4_perturb_wide_cs_sorted`. Writes
-`results/cd4_perturb/state/state_<DS_NAME>_<lr>/<name>/` with
-`checkpoints/{best,last,final}.ckpt`, `config.yaml`, `version_0/metrics.csv`.
+`results/cd4_perturb/state/<RUN_NAME>/` with `checkpoints/{best,last,final}.ckpt`,
+`config.yaml`, `version_0/metrics.csv`.
+
+`RUN_NAME` is the whole layout: runs sit one level under `state/`, named `<split>` for a
+model and `<split>_<arm>` for a baseline (`shared`, `shared_perturb_mean`,
+`shared_celltypemean`). `state tx train` writes `output_dir/name/`, so `output_dir` is the
+`state/` directory itself -- this is what removed the old `state_<long>/<long>/` double
+nesting. There is no `models/` or `baselines/` grouping: with a handful of runs the name
+already says which is which.
 
 Measured: **25,000 steps in 5 h 57 min**, 16 epochs, peak RSS 159 GB, best val_loss 0.95148
 at step 23,999. **val_loss plateaus by step ~5,000** (0.96586) — the remaining 20,000 steps
@@ -307,7 +314,7 @@ Retrain parameters follow Arc's own: `BATCH_SIZE=16`, `VAL_FREQ=2000`, 75,000 st
 
 - **STATE cannot predict perturbations held out of training.** The default one-hot makes a
   perturbation index a column of `pert_encoder.0.weight`; a held-out gene's column never
-  receives a gradient. Measured on `models/stim8hr_v2`: column norms
+  receives a gradient. Measured on `stim8hr_v2`: column norms
   1.1309 ± 0.136 for 205 train perts vs 0.9038 ± 0.015 for 83 test perts, against 0.9058
   expected at init (Mann-Whitney p = 3e-40). The authors say so too (Cell 2026). A
   perturbation split therefore measures nothing. `PERT_FEATURES` (via

@@ -3,6 +3,7 @@
 #SBATCH -p scu-cpu
 #SBATCH -t 3-00:00:00
 #SBATCH -c 8
+#SBATCH --mem=200G
 #SBATCH -o ${PROJECT_ROOT}/logs/pipeline/xhvg_%x_%j.out
 #SBATCH -e ${PROJECT_ROOT}/logs/pipeline/xhvg_%x_%j.err
 #
@@ -14,6 +15,14 @@
 set -euo pipefail
 STAGE=${1:?stage required: hvg | build}
 case "$STAGE" in hvg|build) ;; *) echo "ERROR: unknown stage '$STAGE'" >&2; exit 2 ;; esac
+
+# The hvg stage densifies a whole batch_key group. An 8 GB default allocation dies ~60 s in
+# with a bare "Killed", which reads like a code fault rather than a missing --mem.
+MEM_MB=${SLURM_MEM_PER_NODE:-0}
+if [ "$STAGE" = hvg ] && [ "$MEM_MB" -lt 100000 ] 2>/dev/null; then
+  echo "ERROR: hvg stage needs >=100G, got ${MEM_MB}M. Resubmit with --mem=200G." >&2
+  exit 4
+fi
 
 ROOT=${PROJECT_ROOT}
 PY=$ROOT/envs/state_conda/bin/python
