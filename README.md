@@ -1,6 +1,6 @@
-# Predicting perturbation responses in CD4 T cells, and transferring them to tumour tissue
+# Transformer-based virtual cell modeling to identify exhaustion-reversing genetic perturbations for T cells within preinvasive lung adenocarcinoma
 
-Code for a comparison of four single-cell perturbation-prediction models on a
+Code for training/fine-tuning three single-cell perturbation-prediction models on a
 genome-wide CRISPR screen in primary human CD4 T cells, and an attempt to transfer
 their predictions to exhausted CD4 tumour-infiltrating lymphocytes in lung
 adenocarcinoma (LUAD).
@@ -12,8 +12,7 @@ the single environment variable every script reads.
 
 | model | role |
 |---|---|
-| **scGPT** | pretrained single-cell foundation model, fine-tuned for perturbation response |
-| **scGenePT** | scGPT plus gene-text embeddings |
+| **scGPT** | pretrained single-cell foundation model, can also include gene-text embeddings through scGenePT|
 | **STATE** | set-level transformer conditioned on basal cells (Arc Institute) |
 | **PIE** | knowledge-source model predicting per-gene differential expression |
 
