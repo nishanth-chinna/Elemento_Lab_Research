@@ -109,6 +109,7 @@ Reuses the PIE filter output — see [../pipelines/state.md](../pipelines/state.
 | 1.5 | `state/submit_state_prot_chain.sh toml` | `state_scripts/data_prep/make_cellsplit_state_wide.py` | once | `state_conda` |
 | 1.6.1 | `state/submit_xhvg.sh hvg` | `state_scripts/data_prep/add_xhvg_state.py --stage hvg` | once | `state_conda` |
 | 1.6.2 | `state/submit_xhvg.sh build` | `state_scripts/data_prep/add_xhvg_state.py --stage build` | once | `state_conda` |
+| 1.7 | `state/submit_fewshot_toml.sh` | `state_scripts/data_prep/make_fewshot_toml.py` | once | `state_conda` |
 
 **Train**
 

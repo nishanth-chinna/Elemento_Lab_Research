@@ -11,10 +11,16 @@ with its own val/test lists, [zeroshot] empty). It is the context-transfer test:
 
 All three contexts contribute training rows, so nothing is lost for LUAD transfer.
 
-Held-out perturbations are drawn only from those present in ALL THREE contexts, are
-DISJOINT across contexts (so no perturbation loses more than one context of training), and
-are stratified by the SCREEN's n_total_de_genes -- not cell-eval's, which is
-pseudoreplicated and ~20x inflated.
+In COUNT mode (--n-val/--n-test) held-out perturbations are drawn only from those present
+in ALL THREE contexts, are DISJOINT across contexts (so no perturbation loses more than one
+context of training), and are stratified by the SCREEN's n_total_de_genes -- not
+cell-eval's, which is pseudoreplicated and ~20x inflated.
+
+In --frac mode NONE of that holds: each context is split independently at random, so a
+perturbation CAN be held out in more than one context. The header written into the TOML
+describes count mode regardless of the mode used -- measured overlap between context pairs
+in the frac-mode shared split was 86 / 83 / 97 perturbations. Check the mode before
+believing the file's own header.
 
 Points at the train/ directory only: cell_load carves val/test out of it by perturbation,
 which is what makes this a perturbation-level split rather than the cell-level one.

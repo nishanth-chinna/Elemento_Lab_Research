@@ -36,10 +36,16 @@ Each step is one submit script and the code it runs. Stage labels in brackets ma
 | 1.5 | `state/submit_state_prot_chain.sh toml` | `data_prep/make_cellsplit_state_wide.py --stage toml` | `state_conda` |
 | 1.6.1 | `state/submit_xhvg.sh hvg` | `data_prep/add_xhvg_state.py --stage hvg` | `state_conda` |
 | 1.6.2 | `state/submit_xhvg.sh build` | `data_prep/add_xhvg_state.py --stage build` | `state_conda` |
+| 1.7 | `state/submit_fewshot_toml.sh` | `data_prep/make_fewshot_toml.py` | `state_conda` |
 
 - **1.1** — **Not a STATE script.** `OUT_TAG=_pie_wide N_MED=100000 N_LOW=100000` builds STATE's input *(stage 1)*
 - **1.2.1** — Once, shared by all conditions *(stage 2)*
 - **1.2.2** — One job per condition *(stage 3)*
+- **1.5** — Writes the CELL-level TOML. Superseded for training: it holds out cells, not
+  perturbations, so val_loss measures a much easier task. Kept because the split stage
+  that builds `train/` is shared.
+- **1.7** — **The TOML training actually uses.** Fewshot: holds out PERTURBATIONS per
+  context, which is the generalisation test. Point `TOML=` at this file, not at 1.5's.
 - **1.3** — One job per condition *(stage 4)*
 - **1.4** — Per split × condition. **Not optional** — `use_consecutive_loading` requires contiguous groups *(stage 5b)*
 - **1.5** — *(stage 5)*

@@ -39,8 +39,9 @@ TOML=${TOML:-$DATA/$DS_NAME.toml}
 
 # Defaults track Arc's own README example for `state tx train`:
 #   data.kwargs.embed_key=X_hvg  training.max_steps=40000  training.batch_size=8  model=state
-# The 25k/16 run (shared) used the OLD defaults and is not
-# step-for-step comparable to anything launched after 2026-12-08.
+# `shared` runs 100k steps at batch 8 with basal_mapping_strategy=batch and
+# batch_encoder=true -- NOT STATE's defaults (16 / random / False). Match it only when
+# comparability with the shared-split results is the point.
 MAX_STEPS=${MAX_STEPS:-40000}
 BATCH_SIZE=${BATCH_SIZE:-8}      # cell SETS (x cell_set_len=512 cells), NOT cells
 MODEL_PRESET=${MODEL_PRESET:-state}   # state (1 enc/dec, 768) | tahoe_best (4 enc/dec, 1440)

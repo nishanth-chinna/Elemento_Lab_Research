@@ -285,6 +285,36 @@ That is 11 *fewer* than the old 10,357-gene axis, not more: this build also appl
 `--min-cells 3` (protected and perturbed genes exempt), which the old one did not, and the
 cull outweighs the genes protection adds.
 
+**Use the fewshot TOML, not the chain's cell-level one.** `submit_state_prot_chain.sh toml`
+writes a CELL-level TOML: every perturbation appears in train, val and test, and only cells
+are held out. Training against it scores the model on perturbations it has already seen
+thousands of cells of, which is a much easier task -- it produced a val_loss of 0.4483 where
+the perturbation-level `shared` run sat at 0.7056, a gap that was entirely the split and not
+the model. Run `submit_fewshot_toml.sh` (step 1.7) and point `TOML=` at
+`cd4_perturb_prot_fs.toml`.
+
+### The protected 2x2
+
+Four runs, one fewshot split and one gene space, crossing the two settings that differ
+between `shared` and STATE's shipped defaults. `batch_col` is `gem_group`, which in this
+dataset IS the donor (D1-D4), so this is really a donor-handling contrast:
+
+| run | basal_mapping_strategy | batch_encoder | batch_size |
+|---|---|---|---|
+| `protected` (A) | batch | true | 8 |
+| `protected_bs16` (C) | batch | true | 16 |
+| `protected_arc_bs8` (D) | random | False | 8 |
+| `protected_arc` (B) | random | False | 16 |
+
+A/C are donor-controlled: controls are paired within donor and the model gets an explicit
+donor embedding. B/D are donor-agnostic, which is what STATE does out of the box. A matches
+`shared`; B matches STATE's `training/default.yaml` and `data/perturbation.yaml`. Each run
+has its own matched `perturb_mean` and `celltypemean` baseline, because
+`basal_mapping_strategy` governs which control cells a prediction is scored against.
+
+All four are comparable to each other. **None is comparable to `shared`**, which uses a
+different gene space and a smaller perturbation pool.
+
 ```bash
 sbatch scripts/shell_scripts/state/submit_state_rebuild_protected.sh          # build, per condition
 sbatch scripts/shell_scripts/state/submit_state_prot_chain.sh split <cond>    # then sort, then toml
