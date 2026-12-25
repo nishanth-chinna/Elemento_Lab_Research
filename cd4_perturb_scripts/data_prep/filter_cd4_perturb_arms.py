@@ -100,7 +100,12 @@ BG_GATE_BASEMEAN   = float(os.environ.get("BG_GATE_BASEMEAN", 10))
 BG_GATE_KD         = float(os.environ.get("BG_GATE_KD", 75))
 PRI_GATE_BASEMEAN  = float(os.environ.get("PRI_GATE_BASEMEAN", 10))
 PRI_GATE_KD        = float(os.environ.get("PRI_GATE_KD", 55))
-INCLUDE_PRIORITY   = os.environ.get("INCLUDE_PRIORITY", "1") != "0"
+# OFF by default. The arm existed to guarantee ground truth for the ~62 genes the
+# confidence-weighted rho evaluation scored; that evaluation is retired. With it on, scGPT
+# trains on a BIASED subsample of the gated pool while PIE and STATE use the pool in full,
+# so the three are not comparable. Off, scGPT is an unbiased stratified subsample of the
+# same population -- a compute limit, not a selection bias. Set to 1 to restore it.
+INCLUDE_PRIORITY   = os.environ.get("INCLUDE_PRIORITY", "0") != "0"
 assert PRI_GATE_BASEMEAN <= BG_GATE_BASEMEAN, (
     f"priority baseMean gate ({PRI_GATE_BASEMEAN}) is stricter than the background gate "
     f"({BG_GATE_BASEMEAN}); curated genes would be rejected from their own arm while "

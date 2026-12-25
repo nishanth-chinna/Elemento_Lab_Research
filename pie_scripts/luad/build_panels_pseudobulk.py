@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(os.environ.get("PROJECT_ROOT", "."))
-CONTRASTS = {"exh": ("Exh",), "preexh": ("Pre-exh",), "exh_preexh": ("Exh", "Pre-exh")}
+CONTRASTS = {"exh": ("Exh",), "preexh": ("Pre-exh",), "exh_preexh": ("Exh", "Pre-exh"),
+             "treg": ("Tregs",)}
 LINEAGE = {"CD2", "CD3D", "CD3E", "CD3G", "CD4", "CD8A", "CD8B", "CKLF", "PTPRC", "CD5",
            "CD28", "LCK", "ZAP70", "LAT", "LCP2", "VAV1", "PLCG1", "CD247", "THEMIS",
            "ITK", "TRAC", "TRBC1", "TRBC2", "CD6", "CD7", "IL7R", "SELL", "CCR7"}

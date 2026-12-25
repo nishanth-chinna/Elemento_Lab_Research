@@ -96,7 +96,14 @@ PUB39_READOUT = [
 # into every checkpoint, so a gene left out now costs a full re-finetune to recover.
 REG8_READOUT = ["LAG3", "PDCD1", "CTLA4", "HAVCR2", "TIGIT", "TOX", "LAYN", "CXCL13",
                 "ENTPD1"]
-PROTECTED_READOUTS = list(dict.fromkeys(PUB39_READOUT + REG8_READOUT))
+# Read from data/panels/protected_readouts.txt so scGPT, STATE and PIE protect exactly the
+# same genes. The two lists above are kept as the documented fallback if the file is absent.
+_PROT_FILE = Path(os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"
+if _PROT_FILE.is_file():
+    PROTECTED_READOUTS = [l.strip() for l in open(_PROT_FILE)
+                          if l.strip() and not l.startswith("#")]
+else:
+    PROTECTED_READOUTS = list(dict.fromkeys(PUB39_READOUT + REG8_READOUT))
 
 data_name = args.condition
 # DATA_TAG selects which filtered dataset to preprocess, and is carried through to EVERY

@@ -20,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 # results/cd4_perturb/analysis/state/archive_tahoebest/version_0/ if the curve is needed again.
 RUNS = {
     "state (1/1 enc-dec, 768)": "state_cd4_perturb_shared_1e-4_shared_state",
+    "protected axis (10,362 genes, batch 16)": "state_cd4_perturb_prot_cs_1e-4_protbatch16",
 }
-COL = {"state (1/1 enc-dec, 768)": "#2f6f9f"}
+COL = {"state (1/1 enc-dec, 768)": "#2f6f9f",
+       "protected axis (10,362 genes, batch 16)": "#c2522d"}
 
 
 def load(run):

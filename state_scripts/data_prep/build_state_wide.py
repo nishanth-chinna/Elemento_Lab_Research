@@ -136,6 +136,17 @@ def stage_genes(a):
     pool = ad.concat(pooled, axis=0, label="cond", index_unique="-")
     del pooled
     print(f"[genes] pooled {pool.n_obs:,} cells x {pool.n_vars:,} genes")
+    # Same gene gate scGPT applies (filter_genes min_cells=3), with protected and perturbed
+    # genes exempt so a rare-but-required readout is never culled before protection acts.
+    import numpy as _np
+    _exempt = keep_extra
+    _ncells = _np.asarray((pool.X > 0).sum(axis=0)).ravel()
+    _keep = (_ncells >= a.min_cells) | pool.var_names.isin(_exempt)
+    _rescued = sorted(set(pool.var_names[(_ncells < a.min_cells) & pool.var_names.isin(_exempt)]))
+    print(f"[genes] min_cells={a.min_cells}: keeping {int(_keep.sum()):,} of {pool.n_vars:,}"
+          + (f"; RESCUED {len(_rescued)} protected: {_rescued}" if _rescued else ""), flush=True)
+    pool = pool[:, _keep].copy()
+
     sc.pp.normalize_total(pool)
     sc.pp.log1p(pool)
     sc.pp.highly_variable_genes(pool, n_top_genes=a.num_hvgs, batch_key="cond")
@@ -203,10 +214,13 @@ def main():
     ap.add_argument("--stage", required=True, choices=["genes", "build"])
     ap.add_argument("--condition", choices=list(CONDS))
     ap.add_argument("--gene-list", default=str(ROOT / "data/state_data/cd4_perturb_wide_gene_list.txt"))
-    ap.add_argument("--protect-file", default=None,
-                    help="extra genes to force onto the axis, one per line")
+    ap.add_argument("--protect-file",
+                    default=str(ROOT / "data/panels/protected_readouts.txt"),
+                    help="the shared protected readout list; all three models read this")
     ap.add_argument("--out-root", default=str(ROOT / "data" / "state_data"))
     ap.add_argument("--num-hvgs", type=int, default=5000)
+    ap.add_argument("--min-cells", type=int, default=3,
+                    help="drop genes seen in fewer cells; protected/perturbed exempt")
     ap.add_argument("--subsample", type=int, default=250_000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default=None,

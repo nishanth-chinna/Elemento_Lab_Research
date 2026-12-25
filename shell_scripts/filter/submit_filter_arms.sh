@@ -7,7 +7,8 @@
 #SBATCH -o ${PROJECT_ROOT}/logs/filter/filterv2_%x_%j.out
 #SBATCH -e ${PROJECT_ROOT}/logs/filter/filterv2_%x_%j.err
 #
-# Re-filter one CD4 screen condition with the curated signature-relevant perturbation arm.
+# Re-filter one CD4 screen condition. The curated priority arm is OFF by default, so the
+# draw is an unbiased stratified subsample of the same gated pool PIE and STATE use in full.
 #
 #   sbatch submit_filter_arms.sh <rest|stim8hr|stim48hr>
 #
@@ -20,7 +21,7 @@
 #   N_HIGH/N_MED/N_LOW    background tier sizes (default 125/100/25, same as v1)
 #   PRI_GATE_KD=55        knockdown gate for the priority arm
 #   PRI_GATE_BASEMEAN=25  expression gate for the priority arm
-#   INCLUDE_PRIORITY=0    disable the priority arm (reproduces v1 selection)
+#   INCLUDE_PRIORITY=1    RE-ENABLE the curated priority arm (off by default)
 #   DRY_RUN=1             print the selection and exit before reading any cell file
 #
 # CPU only: the slab reader never builds a full matrix, but it streams ~600 GB of

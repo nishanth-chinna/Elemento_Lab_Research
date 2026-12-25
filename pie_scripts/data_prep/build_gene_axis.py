@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import os
 from pathlib import Path
 
 import numpy as np
@@ -69,13 +70,22 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--gene-col", default="feature", help="pie_process label format")
     ap.add_argument("--protect", nargs="*", default=None, help="override the protected panel")
+    ap.add_argument("--protect-file",
+                    default=os.environ.get("PROJECT_ROOT", ".") + "/data/panels/protected_readouts.txt",
+                    help="the shared protected readout list; all three models read this")
     a = ap.parse_args()
 
     de_files = sorted(glob.glob(a.de_glob))
     h5 = sorted(glob.glob(a.h5ad_glob))
     if not de_files or not h5:
         raise SystemExit(f"no inputs: de={de_files}, h5ad={h5}")
-    protect = list(dict.fromkeys(a.protect if a.protect is not None else PUB39 + EXTRA))
+    if a.protect is not None:
+        protect = list(dict.fromkeys(a.protect))
+    elif a.protect_file and Path(a.protect_file).is_file():
+        protect = list(dict.fromkeys(l.strip() for l in open(a.protect_file)
+                                     if l.strip() and not l.startswith("#")))
+    else:
+        protect = list(dict.fromkeys(PUB39 + EXTRA))
 
     var = h5ad_var_order(h5)
     var_set = set(var)

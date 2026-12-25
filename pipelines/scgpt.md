@@ -36,6 +36,28 @@ overwrite an existing tagged dataset unless `OVERWRITE=1`.
 
 `submit_grid.sh` pins `DATA_TAG=v3pub`; the other wrappers take whatever you pass.
 
+## Perturbation selection
+
+The filter draws a **stratified random subsample** of the gated perturbation pool — the same
+pool PIE and STATE use, but capped, because a single scGPT run takes nearly a day and the
+full pool is 5,745 perturbations against this arm's ~290.
+
+The caps are `N_HIGH/N_MED/N_LOW`, applied within DE-effect tiers. PIE and STATE lift them
+(`N_MED=N_LOW=100000`); scGPT cannot afford to.
+
+A curated **priority arm** used to be layered on top, forcing in signature-relevant knockouts
+at a looser knockdown gate (`PRI_GATE_KD=55` vs the background's 75). It is **off by default
+now**. It existed to guarantee ground truth for the ~62 genes the confidence-weighted rho
+evaluation scored, and that evaluation is retired. With it on, scGPT trains on a *biased*
+subsample while the other two models use the pool in full, so the three stop being
+comparable. `INCLUDE_PRIORITY=1` restores it.
+
+What this costs: the wide pool already contains 79 of the 122 curated genes with no arm at
+all. The 43 it misses — PDCD1, CTLA4, TOX, TOX2, LAG3, TIGIT, ENTPD1, FOXP3, IFNG and the
+NR4A family among them — fail the screen's own gates rather than the sampling. PDCD1, CTLA4
+and HAVCR2 sit at `n_DE=1`: surface checkpoints that need ligand engagement, which an
+in-vitro screen with no PD-L1-bearing target cell cannot provide. No arm recovers those.
+
 ## Gene space
 
 `preprocess_cd4_perturb.py` keeps **HVG ∪ perturbed ∪ 40 protected readouts**:

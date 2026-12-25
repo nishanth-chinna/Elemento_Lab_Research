@@ -14,7 +14,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(os.environ.get("PROJECT_ROOT", "."))
-GROUPS = {"exh": ("Exh",), "preexh": ("Pre-exh",), "exh_preexh": ("Exh", "Pre-exh")}
+GROUPS = {"exh": ("Exh",), "preexh": ("Pre-exh",), "exh_preexh": ("Exh", "Pre-exh"),
+          "treg": ("Tregs",)}
 
 
 def main():
@@ -103,7 +104,10 @@ def main():
                       "p_ttest": tp, "fdr": tfdr,
                       "frac_patients_up": (diff > 0).mean(0)})
     d = d[d.gene.isin(axis)].copy()
-    panel = [l.strip() for l in open(Path(a.panel_dir) / f"{a.contrast}{a.panel_size}_genes.txt") if l.strip()]
+    # A new contrast has no panel yet: the DE has to run before build_panels_pseudobulk.py
+    # can select one, so a missing file is not an error on the first pass.
+    _pf = Path(a.panel_dir) / f"{a.contrast}{a.panel_size}_genes.txt"
+    panel = [l.strip() for l in open(_pf) if l.strip()] if _pf.exists() else []
     d["in_panel"] = d.gene.isin(panel)
     out = Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)
     d.sort_values("mean_diff_pseudobulk", ascending=False).to_csv(
