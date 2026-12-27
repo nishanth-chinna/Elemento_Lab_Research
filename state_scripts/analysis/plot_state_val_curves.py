@@ -1,14 +1,10 @@
 #!/usr/bin/env python
-"""Validation curves for the protected-axis 2x2, with the plateau marked.
+"""Validation curve for the protected run, with the plateau marked.
 
-All four runs share one fewshot split (cd4_perturb_prot_fs.toml) and one gene space
-(10,346), so they ARE comparable to each other. They are NOT comparable to the older
-`shared` run, which used a different gene space and a smaller perturbation pool --
-overlaying the two once made a split difference look like a model result.
-
-val_loss here is the energy distance over cell sets, which the collapse analysis showed can
-be minimised by a GENERIC response -- so read these as a compute-budget guide, not as
-evidence of perturbation specificity.
+val_loss is the energy distance over cell sets, which the collapse analysis showed can be
+minimised by a GENERIC response -- read it as a compute-budget guide, not as evidence of
+perturbation specificity. NOT comparable to the older `shared` run, which used a different
+gene space and a smaller perturbation pool.
 """
 import argparse
 import glob
@@ -21,18 +17,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-# tahoe_best lost on every metric and its run was deleted; its metrics.csv survives at
-# results/cd4_perturb/analysis/state/archive_tahoebest/version_0/ if the curve is needed again.
-RUNS = {
-    "A donor-controlled, bs8":  "protected",
-    "C donor-controlled, bs16": "protected_bs16",
-    "D donor-agnostic, bs8":    "protected_arc_bs8",
-    "B donor-agnostic, bs16":   "protected_arc",
-}
-COL = {"A donor-controlled, bs8":  "#2f6f9f",
-       "C donor-controlled, bs16": "#7fb0d5",
-       "D donor-agnostic, bs8":    "#c2522d",
-       "B donor-agnostic, bs16":   "#e8a07c"}
+RUNS = {"A donor-controlled, bs8": "protected"}
+COL = {"A donor-controlled, bs8": "#2f6f9f"}
 
 
 def load(run):
