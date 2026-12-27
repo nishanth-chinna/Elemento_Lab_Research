@@ -15,21 +15,17 @@
 # Writes data/cd4_perturb_data/cd4_perturb_<cond>_v2/           (GEARS dataset)
 #        data/cd4_perturb_data/cd4_perturb_<cond>_v2_preprocessed.h5ad
 #
-# v1 paths (<cond>_selected_perts.h5ad, cd4_perturb_<cond>/) are untouched: they are only
-# reached when DATA_TAG is empty, and the script refuses to overwrite an existing v2 GEARS
-# dir unless OVERWRITE=1.
+# v1 paths are untouched -- reached only when DATA_TAG is empty -- and an existing tagged
+# GEARS dir is never overwritten unless OVERWRITE=1.
 #
-# CPU only: scanpy HVG + GEARS cell-graph construction. No GPU is used, so this does not
-# consume one of the 4 GPU slots.
+# CPU only (scanpy HVG + GEARS cell graphs), so it does not consume a GPU slot.
 #
-# AFTER this finishes, the split must be regenerated from the authoritative preprocessed
-# data and installed, because filter_genes(min_cells=3) decides which perturbations survive:
-#   cd scripts/cd4_perturb_scripts
-#   python make_split_stratified.py \
-#       --adata ../../data/cd4_perturb_data/cd4_perturb_<cond>_v2/perturb_processed.h5ad \
-#       --condition <cond> \
-#       --out-dir ../../data/cd4_perturb_data/cd4_perturb_<cond>_v2/splits
-# Downstream finetune/predict call prepare_split again and load whatever pickle is there.
+# AFTER this, regenerate the split: filter_genes(min_cells=3) decides which perturbations
+# survive, so only perturb_processed.h5ad is authoritative. finetune/predict then load
+# whatever pickle is on disk.
+#   python make_split_stratified.py --condition <cond> \
+#       --adata .../cd4_perturb_<cond>_v2/perturb_processed.h5ad \
+#       --out-dir .../cd4_perturb_<cond>_v2/splits
 set -e
 COND="${1:?usage: DATA_TAG=v2 sbatch submit_preprocess_tagged.sh <rest|stim8hr|stim48hr>}"
 case "$COND" in rest|stim8hr|stim48hr) ;; *) echo "bad condition: $COND"; exit 2 ;; esac

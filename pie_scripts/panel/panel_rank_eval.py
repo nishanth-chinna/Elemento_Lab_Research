@@ -3,12 +3,8 @@
 
 AUCell at the standard maxRank (5% of genes) sees only 5-7 of the 35 panel genes on a DENSE
 pseudobulk profile and contributes exactly 0 for the rest -- every checkpoint marker
-(CTLA4 2386, PDCD1 6301, TOX 9604, CXCL13 11835) is outside it. So this sweeps maxRank and
-adds a non-truncating alternative:
-
-  delta-AUCell(maxRank)  AUCell(ctrl+delta) - AUCell(ctrl), at several maxRank values
-  mean-normalised-rank   mean over panel genes of 1 - rank/G, truncating nothing
-
+(CTLA4 2386, PDCD1 6301, TOX 9604, CXCL13 11835) falls outside it. So this sweeps maxRank for
+delta-AUCell and adds a non-truncating alternative, the mean over panel genes of 1 - rank/G.
 Each is scored predicted-vs-true across held-out perturbations against a
 shuffled-perturbation null and an expression-decile-matched random-gene null.
 """

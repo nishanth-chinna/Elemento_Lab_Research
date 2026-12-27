@@ -16,7 +16,7 @@ does not use `pie prep`.
 
 | folder | stage | contents |
 |---|---|---|
-| `data_prep/` | 2-5b, 9 | `build_state_wide.py`, `make_cellsplit_state_wide.py`, `sort_state_h5ad.py`, `add_xhvg_state.py`, `make_fewshot_toml.py`, `build_pert_features.py` |
+| `data_prep/` | 2-5b, 9 | `build_state_wide.py`, `make_cellsplit_state_wide.py`, `sort_state_h5ad.py`, `add_xhvg_state.py`, `make_fewshot_toml.py` |
 | `luad/` | 7, readout | `build_luad_xhvg.py`, `build_luad_state_query.py`, `state_predict_cd4_perturb.py`, `scoring.py`, `state_luad_to_aucell.py` |
 | `analysis/` | 8 | `celleval_arc_protocol.py`, `blind_baseline.py`, `plot_state_val_curves.py` |
 
@@ -347,8 +347,7 @@ Retrain parameters follow Arc's own: `BATCH_SIZE=16`, `VAL_FREQ=2000`, 75,000 st
   receives a gradient. Measured on `stim8hr_v2`: column norms
   1.1309 ± 0.136 for 205 train perts vs 0.9038 ± 0.015 for 83 test perts, against 0.9058
   expected at init (Mann-Whitney p = 3e-40). The authors say so too (Cell 2026). A
-  perturbation split therefore measures nothing. `PERT_FEATURES` (via
-  `build_pert_features.py`) is the only way around it.
+  perturbation split therefore measures nothing.
 - **`cell_load` sends val/test CONTROL cells to train** ("adding all observational data to
   train", `perturbation_dataloader.py` ~l.913). Controls are shared by design.
 - **The TOML `[zeroshot]` header must be one nested header per key**:

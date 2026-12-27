@@ -1,25 +1,12 @@
-"""
-Score a trained STATE model on the LUAD CD4 TILs, using the same readout as scGPT.
+"""Score a trained STATE model on the LUAD CD4 TILs, using the same readout as scGPT.
 
-STATE does its own inference: `state tx infer` takes an AnnData plus a trained run
-directory and writes a predicted AnnData. So this script does not reimplement prediction
--- it shells out to STATE, then hands the predicted expression to the SAME scoring code
-the scGPT pipeline uses (state_scripts/luad/scoring.py, verified equivalent to
-perturbation_predict_cd4_perturb.py to float precision).
+Shells out to `state tx infer` rather than reimplementing prediction, then hands the result
+to the SAME scoring code the scGPT pipeline uses (luad/scoring.py, verified equivalent to
+float precision) -- the comparison is only answerable if scoring is identical. One real
+difference remains: STATE models SETS of cells (cell_set_len=128) with a distributional loss,
+so its prediction is a shifted population reduced to its mean, while the scGPT path averages
+over a fixed pool of control cells. Not the same estimator.
 
-That shared readout is the point. The whole comparison is "does STATE rank the LUAD
-regulators better than scGPT", and that question is only answerable if the scoring is
-byte-identical between them. Reimplementing it per backend is how the two results would
-quietly stop being comparable.
-
-One real difference from the scGPT path, worth stating rather than hiding: STATE models
-SETS of cells (cell_set_len=128) with a distributional loss, not one cell at a time. Its
-prediction for a perturbation is a shifted population, so the per-perturbation vector
-scored here is the mean over that predicted population. The scGPT path averages over a
-fixed pool of control cells. Both reduce to a mean expression vector, but they are not
-the same estimator.
-
-Usage:
     python state_predict_cd4_perturb.py --condition rest --lr 1e-4
 """
 import argparse
@@ -43,13 +30,9 @@ BASELINE_GENES = {"reep5": "REEP5", "emc7": "EMC7"}
 
 
 def panels_and_candidates():
-    """
-    Signature panels and candidate list, read from the scGPT predict script.
+    """Signature panels and candidate list, read from the scGPT predict script.
 
-    Parsed, not copied: these must be identical across backends or the two models are
-    being scored on different gene sets. The gene-list preflight in evaluate_runs.py
-    checks preprocess/predict/SIGS agree; this keeps STATE inside that same contract.
-    """
+    Parsed, not copied: the two backends must score on identical gene sets."""
     src = (ROOT / "scripts/cd4_perturb_scripts/perturbation_predict"
            / "perturbation_predict_cd4_perturb.py").read_text(encoding="utf-8")
     want = {"cytotoxicity_signature", "mem_eff_signature", "exhaustion_signature",

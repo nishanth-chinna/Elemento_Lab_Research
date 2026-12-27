@@ -44,10 +44,9 @@ def map_obs(adata, cond: str):
 
 
 def flatten_index_dtypes(adata):
-    """cell_load does h5_file["obs/_index"][:], which needs a flat string DATASET.
-    A nullable/arrow string dtype writes a GROUP of {mask, values} and fails inside
-    `state tx train`, after the GPU is allocated. astype(str) is a NO-OP on "str"
-    dtype -- it has to be astype(object)."""
+    """Flatten obs/_index to a plain string DATASET, which cell_load indexes directly.
+
+    astype(str) is a NO-OP on "str" dtype: it must be astype(object), or `state tx train` fails."""
     adata.obs.index = adata.obs.index.astype(object)
     adata.var.index = adata.var.index.astype(object)
     for df in (adata.obs, adata.var):
@@ -75,11 +74,7 @@ def verify_written(path: Path):
 def read_subsample(path, n_target: int, seed: int, chunk: int = 100_000):
     """Random row subsample without materialising the matrix.
 
-    anndata 0.10.8 backed subsetting calls to_memory() internally
-    (sparse_dataset.py:451), so `adata[idx]` on a backed object loads all 150 GB. Read
-    CSR row-chunks directly instead: indptr makes each chunk's data/indices slice
-    contiguous on disk, so this is also faster than scattered row reads.
-    """
+    anndata 0.10.8 backed subsetting calls to_memory(), so `adata[idx]` loads all 150 GB."""
     import anndata as ad
     import h5py
     import scipy.sparse as sp
@@ -112,12 +107,12 @@ def read_subsample(path, n_target: int, seed: int, chunk: int = 100_000):
     return ad.AnnData(X=X, obs=obs.iloc[rows].copy(), var=var.copy())
 
 
-def _protected_readouts_path():
+def protected_readouts_path():
     """data/panels/ when the data tree is present, else the copy shipped in the repo."""
-    from pathlib import Path as _P
-    import os as _os
-    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
-    here = _P(__file__).resolve()
+    from pathlib import Path as P
+    import os
+    cands = [P(os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = P(__file__).resolve()
     for up in (2, 3):
         if len(here.parents) > up:
             cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
@@ -155,14 +150,14 @@ def stage_genes(a):
     print(f"[genes] pooled {pool.n_obs:,} cells x {pool.n_vars:,} genes")
     # Same gene gate scGPT applies (filter_genes min_cells=3), with protected and perturbed
     # genes exempt so a rare-but-required readout is never culled before protection acts.
-    import numpy as _np
-    _exempt = keep_extra
-    _ncells = _np.asarray((pool.X > 0).sum(axis=0)).ravel()
-    _keep = (_ncells >= a.min_cells) | pool.var_names.isin(_exempt)
-    _rescued = sorted(set(pool.var_names[(_ncells < a.min_cells) & pool.var_names.isin(_exempt)]))
-    print(f"[genes] min_cells={a.min_cells}: keeping {int(_keep.sum()):,} of {pool.n_vars:,}"
-          + (f"; RESCUED {len(_rescued)} protected: {_rescued}" if _rescued else ""), flush=True)
-    pool = pool[:, _keep].copy()
+    import numpy as np
+    exempt = keep_extra
+    ncells = np.asarray((pool.X > 0).sum(axis=0)).ravel()
+    keep = (ncells >= a.min_cells) | pool.var_names.isin(exempt)
+    rescued = sorted(set(pool.var_names[(ncells < a.min_cells) & pool.var_names.isin(exempt)]))
+    print(f"[genes] min_cells={a.min_cells}: keeping {int(keep.sum()):,} of {pool.n_vars:,}"
+          + (f"; RESCUED {len(rescued)} protected: {rescued}" if rescued else ""), flush=True)
+    pool = pool[:, keep].copy()
 
     sc.pp.normalize_total(pool)
     sc.pp.log1p(pool)
@@ -233,7 +228,7 @@ def main():
     ap.add_argument("--condition", choices=list(CONDS))
     ap.add_argument("--gene-list", default=str(ROOT / "data/state_data/cd4_perturb_wide_gene_list.txt"))
     ap.add_argument("--protect-file",
-                    default=str(_protected_readouts_path()),
+                    default=str(protected_readouts_path()),
                     help="the shared protected readout list; all three models read this")
     ap.add_argument("--out-root", default=str(ROOT / "data" / "state_data"))
     ap.add_argument("--num-hvgs", type=int, default=5000)

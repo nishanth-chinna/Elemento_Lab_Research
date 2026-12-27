@@ -9,21 +9,16 @@
 #
 # AUCell scoring of scGPT perturbation predictions on the CD4 SCREEN ctrl pool.
 #
-# CD4 screen, NOT LUAD: scGPT ignores the LUAD basal cells and emits the training profile
-# (99.7% of a LUAD delta is a constant shared across perturbations), so AUCell over LUAD
-# predictions would score essentially one profile several hundred times.
+# CD4 screen, NOT LUAD: scGPT emits the training profile for LUAD cells (99.7% of a LUAD
+# delta is one shared constant), so LUAD AUCell would score one profile hundreds of times.
 #
-# Replaces z-scoring / Cohen's d with AUCell, which is computed per cell and independently
-# of every other perturbation, so nothing is divided by a spread that can collapse and no
-# score depends on which other perturbations were in the run.
+# AUCell is per cell and independent of the other perturbations in the run, unlike z / d.
 #
-# Writes ONE CSV to <run dir>/cd4_perturb_ctrl/aucell/. It ADDS a directory to an existing
-# results dir and overwrites nothing the original predict script produced.
+# Writes ONE CSV to <run dir>/cd4_perturb_ctrl/aucell/, overwriting nothing.
 #
 # MAX_PERTS=<n> caps the loop for a smoke test.
-# NOT `set -e`: ~/.bashrc line 18 calls `elementolab`, which does not exist on the compute
-# nodes and returns 127. With -e that aborts the job two seconds in, before python starts.
-# The existing predict submit scripts do not use -e for the same reason.
+# NOT `set -e`: ~/.bashrc calls an alias that returns 127 on the compute nodes, which would
+# abort the job before python starts. The other predict submit scripts omit -e too.
 set -uo pipefail
 ROOT=${PROJECT_ROOT}
 CONDITION=${CONDITION:-stim8hr}

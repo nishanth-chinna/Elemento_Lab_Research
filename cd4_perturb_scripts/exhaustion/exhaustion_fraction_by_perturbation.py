@@ -1,35 +1,14 @@
 """Per-perturbation fraction of exhaustion-high cells, versus the non-targeting baseline.
 
-THE QUESTION THIS ANSWERS. A cell in a pooled CRISPR screen is measured once: it is either a
-non-targeting control OR it carries one guide, never both. So there is no before/after for a
-single cell and no way to ask "this exhausted cell was perturbed, what happened to it". What
-IS available is the population form of the same question: among cells carrying guide G, what
-fraction are exhaustion-high, compared with the fraction among NTC cells in the same donor
-and condition? A perturbation that reduces exhaustion should shrink that fraction.
+A screened cell is measured once -- control OR one guide -- so the population form is: among
+cells carrying guide G, what fraction are exhaustion-high versus NTC cells in the same donor
+and condition? Exhaustion-high = >= --min-k of the 8-gene panel; the Stim48hr NTC baseline is
+~9%. DO NOT filter the perturbed cells on k too: that conditions on the outcome, leaving a
+biased remainder. DEPTH IS A CONFOUND, REPORTED NOT CORRECTED, so median_depth and a
+depth-matched expectation are emitted per perturbation. "ZZEF1" is a fill value, flagged.
 
-Exhaustion-high means detecting >= --min-k of PDCD1, TIGIT, CTLA4, HAVCR2, LAG3, TOX, LAYN, CXCL13.
-Baseline (Stim48hr, NTC) is about 9%.
-
-WHY NOT FILTER THE PERTURBED CELLS TOO. Selecting perturbed cells on k>=4 and comparing
-their expression conditions on the outcome: if the knockout works, fewer of its cells pass
-the filter and the survivors are a biased remainder, which hides exactly the effect being
-looked for. Comparing FRACTIONS conditions on nothing.
-
-DEPTH IS A CONFOUND AND IS REPORTED, NOT CORRECTED. k rises with sequencing depth
-(Spearman(k, n_genes) = +0.364 on D1_Stim48hr; a k=6 cell carries 4.8x the counts of a k=0
-cell). A perturbation that changes cell size or RNA content shifts k without touching the
-exhaustion program. median_depth and a depth-matched expectation are emitted per
-perturbation so that case is visible rather than silent.
-
-KNOWN DATA ODDITY, NOT HANDLED HERE. In D1_Stim48hr, perturbed_gene_name == "ZZEF1" covers
-1,142,520 cells (41% of the file) while every other targeted gene has ~1,200. That is a
-900x outlier across 12,172 categories and looks like a fill value for cells without a
-confident guide assignment rather than a real perturbation. Rows for it are emitted with a
-suspect_bulk_category flag; decide what it is before using them.
-
-    python exhaustion_fraction_by_perturbation.py --min-k 4 --out results/cd4_perturb/analysis/reference/exhaustion/exh_fraction.csv
+    python exhaustion_fraction_by_perturbation.py --min-k 4 --out <dir>
 """
-import os
 import argparse, glob, os, time
 import numpy as np
 import pandas as pd

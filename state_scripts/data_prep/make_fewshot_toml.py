@@ -1,29 +1,14 @@
 #!/usr/bin/env python
 """Write a [fewshot] TOML: each context holds out a DIFFERENT set of perturbations.
 
-This is Arc's own protocol (state_preprint_toml_files/replogle_tomls/k562.toml and
-tahoe_tomls/generalization.toml: one [fewshot."dataset.celltype"] block per context, each
-with its own val/test lists, [zeroshot] empty). It is the context-transfer test:
-
-  a perturbation held out in stim48hr is still TRAINED in rest and stim8hr, so its one-hot
-  column still receives gradient -- unlike a perturbation held out everywhere, which keeps
-  a random-init embedding and cannot be predicted at all.
-
-All three contexts contribute training rows, so nothing is lost for LUAD transfer.
-
-In COUNT mode (--n-val/--n-test) held-out perturbations are drawn only from those present
-in ALL THREE contexts, are DISJOINT across contexts (so no perturbation loses more than one
-context of training), and are stratified by the SCREEN's n_total_de_genes -- not
-cell-eval's, which is pseudoreplicated and ~20x inflated.
-
-In --frac mode NONE of that holds: each context is split independently at random, so a
-perturbation CAN be held out in more than one context. The header written into the TOML
-describes count mode regardless of the mode used -- measured overlap between context pairs
-in the frac-mode shared split was 86 / 83 / 97 perturbations. Check the mode before
-believing the file's own header.
-
-Points at the train/ directory only: cell_load carves val/test out of it by perturbation,
-which is what makes this a perturbation-level split rather than the cell-level one.
+Arc's own protocol, and the context-transfer test -- a perturbation held out in stim48hr is
+still TRAINED in rest and stim8hr, so its one-hot column still gets gradient; one held out
+everywhere keeps a random-init embedding and cannot be predicted. COUNT mode (--n-val/
+--n-test) draws only from perturbations present in ALL THREE contexts, keeps them DISJOINT,
+and stratifies by the SCREEN's n_total_de_genes, not cell-eval's. --frac mode does none of
+that and can hold a perturbation out in several contexts; the TOML header describes count
+mode whichever ran, so check the mode before believing it. Points at train/ only: cell_load
+carves val/test out of it by perturbation.
 """
 import argparse
 from pathlib import Path
@@ -92,8 +77,8 @@ def main():
     # tier by the MEDIAN screen n_DE across the three contexts, so one context's noise
     # does not decide a perturbation's tier
     med = {}
-    _univ = sorted(set().union(*sets.values())) if a.frac else pool
-    for p in _univ:
+    univ = sorted(set().union(*sets.values())) if a.frac else pool
+    for p in univ:
         v = [nde.get((c, p), np.nan) for c in CONTEXTS]
         v = [x for x in v if np.isfinite(x)]
         med[p] = float(np.median(v)) if v else 0.0

@@ -1,15 +1,12 @@
 #!/usr/bin/env python
 """Panels from DONOR-LEVEL pseudobulk, not cell-level means.
 
-Averaging over cells lets high-coverage patients dominate; that is what put CD2/CD3D/CD4
-into the exh panel and left TOX out. Here each patient contributes one pseudobulk profile
-per state, so every patient is weighted equally.
-
-Selection: FDR < 0.05 (paired Wilcoxon across patients, BH) THEN rank by mean log1p-CP10K
-difference. Significance decides membership; effect size decides order. Ranking on log2FC
-or on FDR instead was tested and is worse -- log2FC picks unexpressed genes (median
-expression rank 1,918 vs 138, only 3/25 inside the AUCell window) and FDR picks
-housekeeping genes (ACTB, COX8A, MYL6: 10/25 vs 18/25 in a published exhaustion reference).
+Averaging over cells lets high-coverage patients dominate; that is what put CD2/CD3D/CD4 into
+the exh panel and left TOX out. Here each patient contributes one profile per state, so every
+patient weighs the same. Selection is FDR < 0.05 (paired Wilcoxon across patients, BH) THEN
+rank by mean log1p-CP10K difference -- significance decides membership, effect size decides
+order. Ranking on log2FC picks unexpressed genes (median expression rank 1,918 vs 138) and on
+FDR picks housekeeping genes (ACTB, COX8A, MYL6); both were tested and are worse.
 """
 import os
 import argparse, json

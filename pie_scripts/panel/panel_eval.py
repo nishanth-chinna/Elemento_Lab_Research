@@ -1,17 +1,13 @@
 #!/usr/bin/env python
 """Does PIE predict exhaustion-panel responses for HELD-OUT perturbations?
 
-Scores the predicted vs true panel delta_p against two nulls, because a bare panel
-correlation is uninterpretable:
-
-  shuffled-perturbation null -- permute which prediction belongs to which perturbation.
-      Tests "does the model know WHICH perturbation does what", not just the average gene
-      behaviour. A model emitting one constant profile scores ~0 here.
-  random gene-set null -- the same size set drawn from the genome. Controls the magnitude
-      confound: strong perturbations move everything, so ANY gene set tracks effect size.
-      The panel must beat this to be exhaustion-SPECIFIC rather than magnitude-driven.
-
-Reports the observed statistic, each null's mean/sd, an empirical p and a z.
+A bare panel correlation is uninterpretable, so the predicted vs true panel delta_p is scored
+against two nulls. The shuffled-perturbation null permutes which prediction belongs to which
+perturbation, testing whether the model knows WHICH perturbation does what -- a model
+emitting one constant profile scores ~0. The random gene-set null draws same-size sets from
+the genome, controlling the magnitude confound: strong perturbations move everything, so any
+gene set tracks effect size. Reports the observed statistic, each null's mean/sd, an
+empirical p and a z.
 """
 from __future__ import annotations
 
@@ -43,10 +39,7 @@ def spearman(a: np.ndarray, b: np.ndarray) -> float:
 def aucell(profile: np.ndarray, cols: np.ndarray, max_rank: int) -> np.ndarray:
     """AUCell over rows of `profile` for the gene set `cols`.
 
-    AUC = sum over set genes inside max_rank of (max_rank - rank + 1) / (max_rank * n_set),
-    the same form as the project's per-cell scorer. Ties broken by argsort order; on a dense
-    pseudobulk vector that is deterministic.
-    """
+    Same form as the per-cell scorer; ties break by argsort order, deterministic when dense."""
     n_set = len(cols)
     out = np.empty(profile.shape[0], dtype=np.float64)
     for i in range(profile.shape[0]):

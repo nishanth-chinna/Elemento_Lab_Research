@@ -37,7 +37,7 @@ NICE = {"binary_auprc": "binary\nAUPRC", "sig_jaccard": "sig\nJaccard",
         "spearman_lfc": "spearman\nLFC", "discrimination_score_l1": "discrim.\nL1"}
 
 
-def _style():
+def style():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -568,7 +568,7 @@ def main() -> None:
     for d in (TRAIN, TRAIN_P, HELD, HELD_P, BASE, BASE_P, CMP, CMP_P,
               TRAIN / 'tables', HELD / 'tables', BASE / 'tables', CMP / 'tables'):
         d.mkdir(parents=True, exist_ok=True)
-    plt = _style()
+    plt = style()
 
     chance = a.chance if a.chance is not None else chance_rate(
         Path(a.prep), Path(a.splits), a.fdr)

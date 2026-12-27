@@ -1,16 +1,12 @@
 #!/usr/bin/env python
 """Add a categorical `condition` column to an existing h5ad's obs, IN PLACE.
 
-Why this exists: `pie prep` requires ObsConfig.context_col, an obs column naming the PIE
-context, and PIE's knockdown filter uses it to split contexts so each is filtered against
-its OWN controls. filter_cd4_perturb.py now writes `condition` at merge time, but files
-produced before that patch lack it.
-
-Rewriting a 60 GB h5ad to add one column would be absurd, so this edits only the obs group
-with h5py: it writes the small categories/codes datasets and updates the dataframe's
-`column-order` attribute. X, var and every other obs column are untouched.
-
-Refuses to act if the column already exists, unless --force is given.
+`pie prep` requires ObsConfig.context_col to split contexts so each is filtered against its
+OWN controls. filter_cd4_perturb.py now writes `condition` at merge time; files from
+before that patch lack it. Rewriting a 60 GB h5ad for one column would be absurd, so this
+edits only the obs group with h5py -- the categories/codes datasets and the dataframe's
+`column-order` attribute. X, var and every other obs column are untouched. Refuses to act if
+the column already exists, unless --force.
 
   python stamp_condition.py <file.h5ad> --value rest [--column condition]
 """

@@ -1,18 +1,11 @@
 #!/usr/bin/env python
 """CELL-level train/val/test split for the wide CD4 STATE datasets, all 3 contexts kept.
 
-Every perturbation, donor and context appears in all three splits; the held-out axis is
-CELLS. This is a "known perturbation, unseen target cells" evaluation -- NOT a held-out
-perturbation test, which STATE's one-hot encoder cannot do, and not a context holdout.
-
-cell_load has no obs-column cell split: it assigns splits per perturbation (fewshot) or per
-cell type (zeroshot), and the fewshot branch is strictly exclusive. So the split has to be
-three datasets over disjoint CELL subsets, declared via the zeroshot branch with the SAME
-cell-type strings in all three, which keeps every context embedding training normally.
-
-Caveat to report, not hide: cell_load sends each val/test dataset's CONTROL cells to train
-("adding all observational data to train"). Controls are shared with training by design;
-what is held out is the perturbed target cells.
+The held-out axis is CELLS: every perturbation, donor and context appears in all three
+splits. That is "known perturbation, unseen target cells", NOT a held-out perturbation test
+(STATE's one-hot encoder cannot do one). cell_load has no obs-column cell split, so this
+emits three datasets over disjoint CELL subsets via the zeroshot branch with the SAME
+cell-type strings. Report, don't hide: cell_load sends each val/test CONTROL cell to train.
 
   --stage split --condition <cond>   one job per condition, writes into the shared dirs
   --stage toml                       emit the TOML once all conditions are present

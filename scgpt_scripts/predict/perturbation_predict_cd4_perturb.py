@@ -6,11 +6,9 @@ import os
 import sys
 
 def lr_to_tag(value):
-    """Canonical compact directory tag for a learning rate. Python's float repr writes 1e-05
-    and 0.0001 while the runs are named 1e-5 and 1e-4, so the tag is derived from the parsed
-    float rather than the string as typed: --lr 1e-5, 1e-05 and 0.00001 then all land in ONE
-    directory instead of silently forking the grid into three.
-    """
+    """Canonical compact directory tag for a learning rate.
+
+    Derived from the parsed float, so --lr 1e-5, 1e-05 and 0.00001 all land in ONE directory."""
     mantissa, exponent = f"{float(value):e}".split("e")
     mantissa = mantissa.rstrip("0").rstrip(".")
     return f"{mantissa}e{int(exponent)}"
@@ -56,8 +54,8 @@ args = ap.parse_args()
 
 # Must match the finetune run exactly: the tag selects the GEARS dataset AND the
 # results directory the fine-tuned weights were written to.
-_dtag = args.data_tag.strip()
-DATA_NAME = f"cd4_perturb_{args.condition}" + (f"_{_dtag}" if _dtag else "")
+dtag = args.data_tag.strip()
+DATA_NAME = f"cd4_perturb_{args.condition}" + (f"_{dtag}" if dtag else "")
 
 
 # Canonicalised the same way the fine-tune script does, so this resolves to the directory
@@ -131,9 +129,7 @@ torch.backends.cudnn.deterministic = True
 torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True, warn_only=True)
 
-# =============================================================================
 # CONFIGURATION: edit paths here
-# =============================================================================
 
 # Suffix for the run directory. Finetune and predict share one directory per config, so a
 # reproducibility re-run needs its own; the tag has to reach the model path as well as the
@@ -145,12 +141,12 @@ if args.run_tag:
     run_suffix = f"_{args.run_tag}"
 
 # Group dir must match the analysis globs: results/cd4_perturb/scgpt/{v1,v2,v3,seeds,scgenept}/
-_grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (_dtag or "v1"))
-_res = f"../../../results/cd4_perturb/scgpt/{_grp}"
+grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (dtag or "v1"))
+res = f"../../../results/cd4_perturb/scgpt/{grp}"
 if using_scGenePT:
-    FINETUNED_MODEL_DIR = Path(f"{_res}/{DATA_NAME}_scgenept_perturbation_results_{lr_tag}{run_suffix}/models")
+    FINETUNED_MODEL_DIR = Path(f"{res}/{DATA_NAME}_scgenept_perturbation_results_{lr_tag}{run_suffix}/models")
 else:
-    FINETUNED_MODEL_DIR = Path(f"{_res}/{DATA_NAME}_perturbation_results_{lr_tag}{run_suffix}/models")
+    FINETUNED_MODEL_DIR = Path(f"{res}/{DATA_NAME}_perturbation_results_{lr_tag}{run_suffix}/models")
 PRETRAINED_MODEL_DIR = Path("../../../scGPT_human")
 GEARS_DATA_DIR       = Path("../../../data/cd4_perturb_data/")
 CD4_LUAD_H5AD        = Path("../../../data/CD4_LUAD_data/CD4_raw_data.h5ad")
@@ -160,9 +156,9 @@ CD4_LUAD_H5AD        = Path("../../../data/CD4_LUAD_data/CD4_raw_data.h5ad")
 # directory is named without one and cannot collide with a fine-tuned run.
 arch_tag = "scgenept_" if using_scGenePT else ""
 if use_pretrained:
-    SAVE_DIR = Path(os.getcwd()) / f"{_res}/{DATA_NAME}_{arch_tag}pretrained_perturbation_results{run_suffix}"
+    SAVE_DIR = Path(os.getcwd()) / f"{res}/{DATA_NAME}_{arch_tag}pretrained_perturbation_results{run_suffix}"
 else:
-    SAVE_DIR = Path(os.getcwd()) / f"{_res}/{DATA_NAME}_{arch_tag}perturbation_results_{lr_tag}{run_suffix}"
+    SAVE_DIR = Path(os.getcwd()) / f"{res}/{DATA_NAME}_{arch_tag}perturbation_results_{lr_tag}{run_suffix}"
 if SMOKE_TEST:
     # Never write smoke-test output into a real results directory.
     SAVE_DIR = SAVE_DIR.parent / (SAVE_DIR.name + "_SMOKETEST")
@@ -190,9 +186,7 @@ CELL_TYPE_COL = "cell_type_fine"
 # composition noise cancels -- a small fixed pool beats a large resampled one.
 POOL_SIZE = 300
 
-# =============================================================================
 # SIGNATURE GENE LISTS
-# =============================================================================
 
 cytotoxicity_signature = ["PRF1", "GNLY", "NKG7", "GZMB", "GZMA", "GZMH", "CST7", "CTSW", "IFNG"]
 mem_eff_signature = ["IL7R", "CXCR3", "TBX21", "IFNG", "TNF", "CCL3", "CCL4", "GZMK", "CD40LG"]
@@ -243,9 +237,7 @@ candidate_genes = [
 candidate_genes = list(dict.fromkeys(candidate_genes))
 candidate_perts = [f"{g}+ctrl" for g in candidate_genes]
 
-# =============================================================================
 # OUTPUT DIRECTORIES
-# =============================================================================
 plots_save_dir                = SAVE_DIR / "CD4_LUAD/plots"
 signature_pert_results_save_dir = SAVE_DIR / "CD4_LUAD/signature_pert_results"
 for d in [plots_save_dir, signature_pert_results_save_dir]:
@@ -261,9 +253,7 @@ scg.utils.add_file_handler(logger, SAVE_DIR / "run_LUAD_scoring.log")
 logger.info(f"Running on {time.strftime('%Y-%m-%d %H:%M:%S')}")
 logger.info(f"Saving to: {SAVE_DIR}")
 
-# =============================================================================
 # 1. LOAD GEARS PERT_DATA
-# =============================================================================
 logger.info("Loading cd4_perturb pert_data...")
 pert_data = PertData(str(GEARS_DATA_DIR))
 pert_data.load(data_path=str(GEARS_DATA_DIR / DATA_NAME))
@@ -284,9 +274,7 @@ if missing_candidates:
                    f"({len(missing_candidates)}): {sorted(missing_candidates)}")
 logger.info(f"pert_gene_list length: {n_pert_genes}")
 
-# =============================================================================
 # 2. LOAD CD4 LUAD CONTROL DATA
-# =============================================================================
 logger.info("Loading CD4 LUAD control data...")
 CD4_ctrl_adata = sc.read_h5ad(CD4_LUAD_H5AD)
 CD4_ctrl_adata.var['gene_name'] = CD4_ctrl_adata.var_names
@@ -337,9 +325,7 @@ for i, gene in enumerate(pert_gene_list):
 logger.info(f"ctrl_mean_pert_space: shape={ctrl_mean_pert_space.shape}, "
             f"non-zero={np.count_nonzero(ctrl_mean_pert_space)}/{n_pert_genes}")
 
-# =============================================================================
 # 2b. PREPARE CD4 SCREEN CONTROL CELLS (in-distribution)
-# =============================================================================
 logger.info("Preparing CD4 screen control cells (in-distribution)...")
 screen_ctrl_mask_global      = pert_data.adata.obs['condition'] == 'ctrl'
 screen_ctrl_adata_full = pert_data.adata[screen_ctrl_mask_global].copy()
@@ -370,9 +356,7 @@ CELL_TYPE_GROUPS = {
 }
 
 
-# =============================================================================
 # 3. LOAD MODEL
-# =============================================================================
 logger.info("Loading model...")
 model_config_file = PRETRAINED_MODEL_DIR / "args.json"
 vocab_file        = PRETRAINED_MODEL_DIR / "vocab.json"
@@ -463,11 +447,9 @@ else:
     )
 
 def reconcile_qkv_naming(pretrained_dict, model_dict):
-    """
-    scGPT_human stores attention QKV as 'Wqkv.*'; standard nn.MultiheadAttention
-    uses 'in_proj_*'. Without reconciling, every layer's query/key/value input
-    projection silently fails the key match and does NOT load.
-    """
+    """Map scGPT_human's 'Wqkv.*' attention keys onto nn.MultiheadAttention's 'in_proj_*'.
+
+    Without this every layer's QKV projection silently fails the key match and does NOT load."""
     model_has_wqkv = any("Wqkv" in k for k in model_dict)
     ckpt_has_wqkv = any("Wqkv" in k for k in pretrained_dict)
     if ckpt_has_wqkv and not model_has_wqkv:
@@ -502,10 +484,8 @@ model.to(device)
 model.eval()
 
 
-# =============================================================================
 # 4. PREDICT FUNCTION
 # NOTE: uses the module-level CD4_ctrl_aligned, which is swapped per group below
-# =============================================================================
 CD4_ctrl_aligned       = CD4_ctrl_aligned_full        # default; overridden in stratification loop
 screen_ctrl_aligned = screen_ctrl_adata_full    # used by predict_screen()
 
@@ -515,13 +495,9 @@ CD4_ctrl_pool    = None
 screen_ctrl_pool = None
 
 def fixed_cell_sample(adata, pool_size: int, seed: int = RANDOM_SEED, label: str = ""):
-    """Draw a fixed, duplicate-free control-cell pool. gears'
-    create_cell_graph_dataset_for_prediction samples WITH replacement and redraws on every
-    call, so the REEP5/EMC7 baselines and each perturbation would see different cells and
-    sampling noise would add to every delta instead of cancelling; drawing once and reusing
-    makes the comparison paired. Sampling without replacement also means a pool of n is
-    really n distinct cells, where the gears default yields only ~63% unique.
-    """
+    """Draw a fixed, duplicate-free control-cell pool.
+
+    gears resamples WITH replacement on every call; drawing once makes every delta paired."""
     n = adata.n_obs
     k = min(pool_size, n)
     idx = np.sort(np.random.default_rng(seed).choice(n, size=k, replace=False))
@@ -530,10 +506,9 @@ def fixed_cell_sample(adata, pool_size: int, seed: int = RANDOM_SEED, label: str
     return adata[idx].copy()
 
 def cell_graphs_for(pert_gene, ctrl_adata, gene_names, device):
-    """Cell graphs for every cell in ctrl_adata, in order. Deterministic counterpart to
-    create_cell_graph_dataset_for_prediction: the pool is already fixed by fixed_cell_sample,
-    so this consumes all of it rather than resampling.
-    """
+    """Cell graphs for every cell in ctrl_adata, in order.
+
+    Deterministic counterpart to gears' sampler: consumes the fixed pool, never resamples."""
     gene_arr = np.array(gene_names)
     pert_idx = [int(np.where(gene_arr == p)[0][0]) for p in pert_gene]
     X = ctrl_adata.X
@@ -541,12 +516,9 @@ def cell_graphs_for(pert_gene, ctrl_adata, gene_names, device):
     return [create_cell_graph_for_prediction(x, pert_idx, pert_gene).to(device) for x in X]
 
 def predict_luad(pert_key: str) -> Optional[np.ndarray]:
-    """
-    Run model.pred_perturb for a single perturbation using the fixed CD4_ctrl_pool.
-    The pool is drawn once per group, so all perturbations and the REEP5/EMC7
-    baselines share the same cells.
-    Returns mean predicted expression in pert_data gene space, or None.
-    """
+    """Run model.pred_perturb for one perturbation using the fixed CD4_ctrl_pool.
+
+    Returns mean predicted expression in pert_data gene space, or None."""
     aligned_gene_list = CD4_ctrl_pool.var['gene_name'].tolist()
     pert_gene_only    = [pert_key.split('+')[0]]
 
@@ -607,11 +579,9 @@ def predict_luad(pert_key: str) -> Optional[np.ndarray]:
         return None
 
 def predict_screen(pert_key: str) -> Optional[np.ndarray]:
-    """
-    Run model.pred_perturb using the fixed CD4 screen ctrl pool (in-distribution).
-    CD4 screen ctrl is already in pert_data gene space, so output is always
-    shape (n_pert_genes,) with no partial-vector remapping needed.
-    """
+    """Run model.pred_perturb using the fixed CD4 screen ctrl pool (in-distribution).
+
+    Screen ctrl is already in pert_data gene space, so no partial-vector remapping is needed."""
     screen_gene_list  = screen_ctrl_pool.var['gene_name'].tolist()
     pert_gene_only = [pert_key.split('+')[0]]
     for g in pert_gene_only:
@@ -647,9 +617,7 @@ def predict_screen(pert_key: str) -> Optional[np.ndarray]:
         logger.warning(f"  Unexpected CD4 screen pred shape {raw_pred.shape} for {pert_key}")
         return None
 
-# =============================================================================
 # 5. SIGNATURE SCORING HELPERS
-# =============================================================================
 def get_sig_indices(gene_list):
     return [gene2idx[g] for g in gene_list if g in gene2idx]
 
@@ -664,10 +632,8 @@ transport_cells_cache = {}   # per-cell TRANSPORT_GENES predictions from predict
 
 def cell_panel_scores(cells, ko_gene=None):
     """(n_cells, 5) panel means for a matrix of per-cell predictions, leave-one-out applied.
-    `cells` arrives in whatever space the model emitted (common_genes or pert space) and the
-    signature indices are in pert space, so a common_genes matrix is scattered first -- the
-    same mapping the mean goes through, applied per cell.
-    """
+
+    A common_genes matrix is scattered into pert space first, the same mapping the mean takes."""
     if cells.shape[1] == len(common_genes):
         full = np.tile(ctrl_mean_pert_space, (cells.shape[0], 1))
         for i, gene in enumerate(common_genes):
@@ -698,10 +664,8 @@ def to_pert_space(cells):
 
 def transport_slice(cells, gene_names=None):
     """(n_cells, len(TRANSPORT_GENES)) slice of a per-cell matrix, in TRANSPORT_GENES order.
-    `gene_names` names the columns of `cells`; without it the matrix is taken to be in pert
-    space, or in common_genes, which to_pert_space scatters first. A gene the source does not
-    carry stays NaN rather than 0, so a missing column cannot be read as a measured zero.
-    """
+
+    A gene the source does not carry stays NaN, so it cannot be read as a measured zero."""
     if gene_names is None:
         cells = to_pert_space(cells)
         col = gene2idx
@@ -716,26 +680,15 @@ def transport_slice(cells, gene_names=None):
 
 
 def genewise_effect_sizes(pert_cells_raw, ctrl_cells_raw, ko_gene=None):
-    """Cohen's d per gene, averaged within a panel, then panels subtracted -- the z-score's
-    construction one level down, with each gene's shift divided by that gene's spread ACROSS
-    CELLS rather than across perturbations. Distinct from the panel-level d also reported
-    here, which standardises the panel MEAN: averaging per-gene d gives every gene equal say,
-    while d of the panel mean lets high-variance genes dominate. That is the same asymmetry
-    that makes raw and z-score rankings correlate at only +0.10 within the exhaustion panel,
-    raw tracking LAG3/TNFRSF9/HAVCR2 while z tracks BTLA/IL21/ENTPD1.
-    """
+    """Cohen's d per gene, averaged within a panel, then panels subtracted.
+
+    Divides by each gene's spread ACROSS CELLS, so every gene weighs the same -- unlike panel-mean d."""
     P, C = to_pert_space(pert_cells_raw), to_pert_space(ctrl_cells_raw)
     n1, n2 = P.shape[0], C.shape[0]
     drop = gene2idx.get(ko_gene) if ko_gene else None
     out = {}
     per_panel = {}
-    # Paired counterpart, reported alongside rather than replacing dg_*. Both matrices are
-    # predictions on the SAME fixed pool, row i the same cell in each, so the per-cell
-    # difference is the paired contrast and its SD is the right denominator. The unpaired
-    # pooled SD above treats them as independent samples, which keeps the between-cell
-    # variation the pairing removes and so understates d. Measured at ~1.5x on
-    # dg_mem_eff_minus_exhaust. Kept as separate columns because changing dg_* in place
-    # would make this run incomparable with every earlier one.
+    # Paired d, reported alongside dg_* rather than replacing it (~1.5x the unpaired value).
     paired_ok = (n1 == n2)
     per_panel_paired = {}
     for name, idx in zip(PANEL_ORDER, (cyto_idx, mem_eff_idx, exhaust_idx, treg_idx, naive_cm_idx)):
@@ -767,16 +720,9 @@ def genewise_effect_sizes(pert_cells_raw, ctrl_cells_raw, ko_gene=None):
 
 
 def effect_size_scores(pert_cells, ctrl_cells):
-    """Cohen's d and AUC per panel and per net axis, from the per-cell distributions. d =
-    (mean_pert - mean_ctrl) / pooled SD, standardised by how much CELLS vary so it does not
-    depend on which other perturbations were scored -- unlike the cross-perturbation z, whose
-    reference a few extremes inflate (in GSE119450_full_5e-6, SGTA/DUS1L/RPL26L1/CBX6/RELA
-    supply 13-15% of the per-gene SD and push the median of everything else to -0.28 while
-    the mean sits at 0 by construction, which is where the 82%-negative offset comes from).
-    AUC = P(a perturbed cell scores above a control cell), rank-based so extreme cells cannot
-    move it, 0.5 meaning no separation. Deliberately not a t-statistic: at 300 cells per side
-    the standard error is tiny and everything reads as significant.
-    """
+    """Cohen's d and AUC per panel and per net axis, from the per-cell distributions.
+
+    d standardises by CELL variation, so it does not depend on which other perturbations were scored."""
     out = {}
     n1, n2 = len(pert_cells), len(ctrl_cells)
 
@@ -823,12 +769,8 @@ SCORE_SIG_GENES = list(dict.fromkeys(
     + naive_cm_signature + treg_signature
 ))
 
-# =============================================================================
-# PLOT FILING
-# =============================================================================
-# v1 wrote ~580 PNGs flat per run. route() re-files each as it is written, from the
-# dimensions already in its filename. Reorder or shorten PLOT_TREE to change the hierarchy:
-# all four levels give ~250 folders of ~3 files, dropping "axis" gives ~50 of ~14.
+# route() re-files each plot from the dimensions in its filename. Reorder or shorten
+# PLOT_TREE to change the hierarchy.
 PLOT_TREE = ("celltype", "axis", "correction", "geneset")
 CORRECTIONS = ("zscore", "dscore", "emc7", "reep5", "raw")
 CELLTYPES   = ("pre_exhausted", "exhausted", "mem_eff", "treg", "all")
@@ -837,12 +779,9 @@ AXES = ("mem_eff_vs_treg", "naive_cm_vs_treg", "mem_eff_vs_exhaust",
 
 
 def plot_facets(name: str) -> dict:
-    """Pull the organising dimensions out of a plot filename. Every filename this script
-    writes has the form LUAD_{celltype}_{plottype}_{axis}_{correction}[_candidate].png, or
-    the Screen_ctrl / LUAD_vs_Screen equivalent, so each dimension reads straight off the
-    name; CELLTYPES is ordered longest-first so "pre_exhausted" is not shadowed by
-    "exhausted".
-    """
+    """Pull the organising dimensions out of a plot filename.
+
+    CELLTYPES is ordered longest-first so "pre_exhausted" is not shadowed by "exhausted"."""
     stem = name[:-4] if name.lower().endswith(".png") else name
 
     geneset = "candidates" if stem.endswith("_candidate") else "all_genes"
@@ -884,11 +823,8 @@ def route(out_path):
 
 def candidates_only(df):
     """Rows whose perturbation is in candidate_perts, or an empty frame when there are none.
-    Membership rather than split == "candidate": get_split() gives real split membership
-    precedence, so reference regulators that are also screen perturbations are labelled
-    train/val/test and a split-based filter would drop them from the candidate view -- which
-    is exactly where they are wanted. One definition serves both the CSVs and the plots.
-    """
+
+    Membership, not split == "candidate": get_split() would otherwise drop regulators here."""
     if df is None:
         return pd.DataFrame(columns=["perturbation", "split"])
     # Return the frame itself when empty, not a bare DataFrame: callers sort the result by a
@@ -899,12 +835,9 @@ def candidates_only(df):
 
 
 def write_baseline_tables(frames, out_dir, prefix, sort_col):
-    """One CSV per baseline, plus a candidate-only copy of each. raw / REEP5 / EMC7 rank
-    identically since they differ only by a per-group constant, but the delta VALUES differ
-    because each is measured against a different reference, so a shift's magnitude is only
-    interpretable next to the baseline it came from -- hence three files rather than one wide
-    table.
-    """
+    """One CSV per baseline, plus a candidate-only copy of each.
+
+    They rank identically but delta VALUES differ, so a magnitude needs its own baseline."""
     written = []
     for tag, df in frames.items():
         if df is None or df.empty:
@@ -940,13 +873,9 @@ def gene_type(gene: str) -> str:
 
 
 def loo_indices(idx_list, drop_idx):
-    """Signature indices with the perturbed gene's own index removed. A knockout correctly
-    drives its target gene's predicted expression toward zero, so a gene sitting inside the
-    signature being scored drags that signature's mean down for purely arithmetic reasons; in
-    v1 this dominated the rankings, with exhaustion-panel genes (HAVCR2, BTLA, LAG3, ENTPD1)
-    holding ranks 1-4 and TBX21 and IFNG pinned near last. Dropping the gene from its own
-    signature removes the artefact and leaves the other ~500 perturbations untouched.
-    """
+    """Signature indices with the perturbed gene's own index removed.
+
+    A knockout drives its target toward zero, which would lower its own signature's mean."""
     if drop_idx is None:
         return idx_list
     return [i for i in idx_list if i != drop_idx]
@@ -957,12 +886,9 @@ def score_prediction(
     ctrl_vec: np.ndarray,
     pert_gene: Optional[str] = None,
 ) -> dict:
-    """Signature scores for one prediction against a baseline expression vector. `ctrl_vec`
-    is the baseline in pert_data gene space -- an REEP5/EMC7 knockout prediction, or the raw
-    control mean -- passed as a vector rather than pre-reduced scalars so leave-one-out can
-    drop the perturbed gene from BOTH sides of the delta; reducing only the prediction would
-    leave the baseline computed over a different gene set and make the delta incoherent.
-    """
+    """Signature scores for one prediction against a baseline expression vector.
+
+    `ctrl_vec` stays a vector so leave-one-out can drop the perturbed gene from BOTH sides."""
     drop = gene2idx.get(pert_gene) if pert_gene else None
     cyto_i     = loo_indices(cyto_idx,     drop)
     mem_eff_i  = loo_indices(mem_eff_idx,  drop)
@@ -1005,9 +931,7 @@ def score_prediction(
         "naive_cm_minus_treg_delta":    round(delta_naive_cm - delta_treg, 6),
     }
 
-# =============================================================================
 # 6. BUILD PERTURBATION LIST
-# =============================================================================
 all_perts_in_data = [
     p for p in pert_data.adata.obs["condition"].unique()
     if p != "ctrl" and "+ctrl" in p
@@ -1113,10 +1037,9 @@ split_style = {
 
 
 def head_tail(df, n: int = 20):
-    """Top and bottom n//2 rows, or the whole frame when it is no longer than n. The inline
-    `head(min(20, len)//2) + tail(...)` idiom silently dropped the middle row of odd-length
-    frames of 20 or fewer (15 rows -> 7 + 7 = 14 shown).
-    """
+    """Top and bottom n//2 rows, or the whole frame when it is no longer than n.
+
+    The inline head/tail idiom silently dropped the middle row of odd-length frames."""
     if len(df) <= n:
         return df
     return pd.concat([df.head(n // 2), df.tail(n // 2)])
@@ -1131,10 +1054,9 @@ def quad_labels(y_adj, x_adj="Exhausted"):
 
 def plot_delta_scatter(df, x_col, y_col, xlabel, ylabel, title, out_path,
                        annotate_all=True, label_splits=None, y_adj=None, x_adj=None):
-    """Scatter of delta_y vs delta_x (or z-scores) with split styling. y_adj/x_adj set the
-    quadrant-corner adjectives (e.g. 'Stem-like', 'Treg-high'); when omitted they fall back to
-    the original exhaustion-vs-cyto/mem-eff inference, so existing callers are unchanged.
-    """
+    """Scatter of delta_y vs delta_x (or z-scores) with split styling.
+
+    y_adj/x_adj set the quadrant adjectives; omitted, the original inference is used."""
     if df is None or df.empty:
         logger.warning(f"Skipping empty scatter → {out_path}")
         return
@@ -1207,10 +1129,9 @@ def plot_net_bar(df, net_col, xlabel, title, out_path, top_n=None,
 def make_mem_eff_plots(results_df, candidate_df, zscore_df, zscore_candidate_df,
                        plots_dir, prefix, cell_label, pool_note,
                        dscore_df=None, dscore_candidate_df=None):
-    """
-    Mirror cyto-vs-exhaust plots for mem/eff-vs-exhaust across REEP5 / EMC7 / raw / zscore.
-    `results_df` etc. should be dicts: {"reep5": df, "emc7": df, "raw": df}.
-    """
+    """Mirror cyto-vs-exhaust plots for mem/eff-vs-exhaust across REEP5 / EMC7 / raw / zscore.
+
+    `results_df` etc. should be dicts: {"reep5": df, "emc7": df, "raw": df}."""
     mode_meta = {
         "reep5":   ("REEP5 baseline",   "vs. REEP5 baseline"),
         "emc7": ("EMC7 baseline", "vs. EMC7 baseline"),
@@ -1280,14 +1201,14 @@ def make_mem_eff_plots(results_df, candidate_df, zscore_df, zscore_candidate_df,
     # standardised by spread ACROSS CELLS, averaged within the panel -- so unlike the
     # z-score it has no cross-perturbation reference and a few extreme perturbations
     # cannot shift everyone else.
-    for score_frame, file_suffix, _what in ((dscore_df, "", ""),
+    for score_frame, file_suffix, what in ((dscore_df, "", ""),
                                 (dscore_candidate_df, "_candidate", " (candidates)")):
         if score_frame is None or score_frame.empty or "dg_mem_eff_minus_exhaust" not in score_frame.columns:
             continue
         plot_delta_scatter(
             score_frame, "dg_exhaust", "dg_mem_eff",
             "Exhaustion Cohen's d", "Mem/Eff Cohen's d",
-            f"Predicted Perturbation Effects - {cell_label}{_what}\n"
+            f"Predicted Perturbation Effects - {cell_label}{what}\n"
             f"(Mem/Eff vs Exhaustion, Cohen's d)",
             plots_dir / f"{prefix}_mem_eff_vs_exhaust_scatter_dscore{file_suffix}.png",
             annotate_all=True,
@@ -1295,14 +1216,14 @@ def make_mem_eff_plots(results_df, candidate_df, zscore_df, zscore_candidate_df,
         plot_net_bar(
             score_frame, "dg_mem_eff_minus_exhaust",
             "Net Cohen's d (mem_eff_d - exhaust_d)",
-            f"Top Hits - {cell_label}{_what}\n(Mem/Eff-Exhaust net, Cohen's d)",
+            f"Top Hits - {cell_label}{what}\n(Mem/Eff-Exhaust net, Cohen's d)",
             plots_dir / f"{prefix}_bar_mem_eff_vs_exhaust_dscore{file_suffix}.png",
             pos_label="Mem/Eff-favoring", neg_label="Exhaustion-favoring",
         )
         plot_net_bar(
             score_frame, "dg_mem_eff_minus_exhaust",
             "Net Cohen's d (mem_eff_d - exhaust_d)",
-            f"Top Hits - {cell_label}{_what}\n(Mem/Eff-Exhaust net, Cohen's d)",
+            f"Top Hits - {cell_label}{what}\n(Mem/Eff-Exhaust net, Cohen's d)",
             plots_dir / f"{prefix}_top_hits_bar_mem_eff_vs_exhaust_dscore{file_suffix}.png",
             top_n=20, pos_label="Mem/Eff-favoring", neg_label="Exhaustion-favoring",
         )
@@ -1361,11 +1282,9 @@ NET_AXIS = {
 def make_net_plots(fav_key, unfav_key, results_df, candidate_df, zscore_df,
                    zscore_candidate_df, plots_dir, prefix, cell_label, pool_note,
                    dscore_df=None, dscore_candidate_df=None):
-    """
-    Generic favorable-vs-unfavorable scatter + net-bar plots for any signature pair,
-    mirroring make_mem_eff_plots. Scatter plots Δfav (y) vs Δunfav (x); the net score
-    fav_minus_unfav is high when favorable, low when unfavorable.
-    """
+    """Generic favorable-vs-unfavorable scatter + net-bar plots for any signature pair.
+
+    Scatter is Δfav (y) vs Δunfav (x); fav_minus_unfav is high when favourable."""
     fav_d,   fav_z,   fav_lbl,   fav_adj   = NET_AXIS[fav_key]
     unfav_d, unfav_z, unfav_lbl, unfav_adj = NET_AXIS[unfav_key]
     net_d = f"{fav_key}_minus_{unfav_key}_delta"
@@ -1432,26 +1351,26 @@ def make_net_plots(fav_key, unfav_key, results_df, candidate_df, zscore_df,
 
     # Cohen's d plots for this axis, same shape as the z-score ones below
     net_dg = f"dg_{fav_key}_minus_{unfav_key}"
-    for score_frame, file_suffix, _what in ((dscore_df, "", ""),
+    for score_frame, file_suffix, what in ((dscore_df, "", ""),
                                 (dscore_candidate_df, "_candidate", " (candidates)")):
         if score_frame is None or score_frame.empty or net_dg not in score_frame.columns:
             continue
         plot_delta_scatter(
             score_frame, f"dg_{unfav_key}", f"dg_{fav_key}",
             f"{unfav_lbl} Cohen's d", f"{fav_lbl} Cohen's d",
-            f"Predicted Perturbation Effects - {cell_label}{_what}\n({pair}, Cohen's d)",
+            f"Predicted Perturbation Effects - {cell_label}{what}\n({pair}, Cohen's d)",
             plots_dir / f"{prefix}_{tag}_scatter_dscore{file_suffix}.png",
             annotate_all=True, y_adj=fav_adj, x_adj=unfav_adj,
         )
         plot_net_bar(
             score_frame, net_dg, f"Net Cohen's d ({fav_key}panel_d_col - {unfav_key}panel_d_col)",
-            f"Top Hits - {cell_label}{_what}\n({fav_lbl}-{unfav_lbl} net, Cohen's d)",
+            f"Top Hits - {cell_label}{what}\n({fav_lbl}-{unfav_lbl} net, Cohen's d)",
             plots_dir / f"{prefix}_bar_{tag}_dscore{file_suffix}.png",
             pos_label=pos_label, neg_label=neg_label,
         )
         plot_net_bar(
             score_frame, net_dg, f"Net Cohen's d ({fav_key}panel_d_col - {unfav_key}panel_d_col)",
-            f"Top Hits - {cell_label}{_what}\n({fav_lbl}-{unfav_lbl} net, Cohen's d)",
+            f"Top Hits - {cell_label}{what}\n({fav_lbl}-{unfav_lbl} net, Cohen's d)",
             plots_dir / f"{prefix}_top_hits_bar_{tag}_dscore{file_suffix}.png",
             top_n=20, pos_label=pos_label, neg_label=neg_label,
         )
@@ -1506,9 +1425,7 @@ def make_all_net_plots(results_df, candidate_df, zscore_df, zscore_candidate_df,
                        dscore_df=dscore_df, dscore_candidate_df=dscore_candidate_df)
 
 
-# =============================================================================
 # 7. RUN SCORING LOOP, stratified by cell type
-# =============================================================================
 
 # Compute REEP5 and EMC7 baselines separately for CD4 screen ctrl (in-distribution reference).
 # Done once here, outside the LUAD loop, because CD4 screen ctrl cells are constant.
@@ -1571,9 +1488,7 @@ screen_emc7_cells_transport = transport_cells_cache.get("EMC7+ctrl")
 screen_emc7_ctrl_vec = (screen_emc7_pred_global if screen_emc7_pred_global is not None
                           else screen_ctrl_mean_global)
 
-# =============================================================================
 # CD4 screen CTRL REEP5 BASELINE: per-gene signature values
-# =============================================================================
 logger.info("\n" + "=" * 60)
 logger.info("CD4 screen CTRL REEP5 BASELINE: per-gene signature values")
 logger.info("=" * 60)
@@ -1605,9 +1520,7 @@ if screen_reep5_pred_global is not None:
     pd.DataFrame(screen_reep5_gene_rows).to_csv(screen_reep5_baseline_csv, index=False)
     logger.info(f"Saved CD4 screen ctrl REEP5 baseline gene scores → {screen_reep5_baseline_csv}")
 
-# =============================================================================
 # CD4 screen CTRL EMC7 BASELINE: per-gene signature values
-# =============================================================================
 logger.info("\n" + "=" * 60)
 logger.info("CD4 screen CTRL EMC7 BASELINE: per-gene signature values")
 logger.info("=" * 60)
@@ -1646,9 +1559,7 @@ for gene in SCORE_SIG_GENES:
         logger.info(f"  {gene:10s} [{gene_type(gene):12s}]: "
                     f"{screen_ctrl_mean_global[gene2idx[gene]]:.4f}")
 
-# =============================================================================
 # CD4 screen CTRL SCORING, in-distribution control comparison
-# =============================================================================
 logger.info("\n" + "=" * 60)
 logger.info("CD4 screen CTRL SCORING (in-distribution)")
 logger.info("=" * 60)
@@ -1729,44 +1640,6 @@ if len(screen_pred_cache) >= 2:
     screen_keys       = list(screen_pred_cache.keys())
     screen_all_preds  = np.stack([screen_pred_cache[k] for k in screen_keys])  # (n_perts, n_genes)
 
-    # --- FULL-GENE profile export (hybrid scGPT -> STATE workflow) --------------------
-    # screen_all_preds is the complete predicted transcriptome per perturbation in CD4 screen
-    # space, which this script has always computed and then thrown away, keeping only the
-    # signature-panel summaries. The hybrid workflow needs exactly this matrix: scGPT can
-    # score ANY gene in its vocabulary, so profiles generated here for perturbations that
-    # were never in the screen become synthetic training examples for STATE -- which turns
-    # those perturbations from "unseen" (a STATE one-hot cannot encode them at all, their
-    # embeddings stay at init) into "seen". Saved uncompressed-float32 npz alongside the
-    # control baseline, so a delta can be reconstructed without rerunning prediction.
-    #
-    # Quality of these profiles is the load-bearing assumption of that workflow. On this
-    # screen scGPT's held-out pearson_delta_de is 0.662, which survives the shuffled null,
-    # so the DE genes carry real signal -- but profiles for genes ENTIRELY absent from the
-    # screen are only supported by candidate-rho agreement with literature (+0.345 nominal,
-    # p=0.145 after best-of-30 correction). Treat the absent-gene profiles as the part that
-    # still needs validating.
-    _prof_npz = screen_signature_pert_results_save_dir / "screen_full_gene_profiles.npz"
-    # screen_ctrl_mean_global (l.348) is the CD4 SCREEN control mean in perturbation gene space.
-    # Do NOT use ctrl_mean_pert_space here -- that is the LUAD control (l.330), and pairing
-    # CD4 screen predictions with a LUAD baseline would make every exported delta the
-    # domain-shift artefact rather than the perturbation effect.
-    _ctrl_full = np.asarray(screen_ctrl_mean_global, dtype=np.float32)
-    assert _ctrl_full.shape[0] == screen_all_preds.shape[1], (
-        f"control baseline {_ctrl_full.shape} does not match profile width "
-        f"{screen_all_preds.shape}")
-    np.savez_compressed(
-        _prof_npz,
-        perturbations=np.array(screen_keys, dtype=object),
-        genes=np.array(pert_gene_list, dtype=object),
-        predicted=screen_all_preds.astype(np.float32),
-        ctrl_mean=_ctrl_full,
-        split=np.array([get_split(k) for k in screen_keys], dtype=object),
-    )
-    logger.info(f"Saved FULL-GENE CD4 screen profiles: {screen_all_preds.shape[0]} perturbations "
-                f"x {screen_all_preds.shape[1]} genes "
-                f"({_prof_npz.stat().st_size / 1e6:.1f} MB) -> {_prof_npz.name}")
-    # ---------------------------------------------------------------------------------
-
     screen_mean_pred  = screen_all_preds.mean(axis=0)
     screen_std_pred   = screen_all_preds.std(axis=0)
     # Robust centring, written to a SECOND table; mean/SD above stays primary. Same argument
@@ -1829,10 +1702,10 @@ if len(screen_pred_cache) >= 2:
         "cyto_minus_exhaust_zscore", ascending=False)
     screen_zscore_robust_df = pd.DataFrame(screen_zscore_robust_rows).sort_values(
         "cyto_minus_exhaust_zscore", ascending=False)
-    _rob_path = (screen_signature_pert_results_save_dir /
+    rob_path = (screen_signature_pert_results_save_dir /
                  "Screen_ctrl_signature_scores_zscore_robust.csv")
-    screen_zscore_robust_df.to_csv(_rob_path, index=False)
-    logger.info(f"wrote robust (median/MAD) in-screen scores -> {_rob_path.name}")
+    screen_zscore_robust_df.to_csv(rob_path, index=False)
+    logger.info(f"wrote robust (median/MAD) in-screen scores -> {rob_path.name}")
 
     screen_zscore_csv_path = screen_signature_pert_results_save_dir / "Screen_ctrl_signature_scores_zscore.csv"
     screen_zscore_results_df.sort_values("mem_eff_minus_exhaust_zscore", ascending=False).to_csv(screen_zscore_csv_path, index=False)
@@ -2556,9 +2429,7 @@ if not screen_zscore_results_candidate_df.empty:
     logger.info(f"Saved CD4 screen z-score top hits bar chart → {screen_zscore_top_bar_path}")
 
 
-# =============================================================================
 # CD4 screen CTRL - MEM/EFF vs EXHAUSTION plots (REEP5 / EMC7 / raw / z-score)
-# =============================================================================
 make_mem_eff_plots(
     results_df={
         "reep5":   screen_reep5_results_df,
@@ -2946,12 +2817,7 @@ for group_name, cell_types in CELL_TYPE_GROUPS.items():
         effect_df = pd.DataFrame(effect_rows).sort_values(effect_sort_col, ascending=False)
         effect_df.insert(2, "pert_gene_expr_frac", [
             pert_gene_expr_frac.get(p.split("+")[0], np.nan) for p in effect_df.perturbation])
-        # Candidate-median centring. d has no fixed zero: it is measured against the REEP5
-        # neutral-knockout prediction, which carries a systematic offset (76% of CD8 perturbations
-        # read d>0, 27% of CD4), so a raw d's SIGN is not interpretable. Subtracting the labelled
-        # candidates' median puts that middle at zero; ranking, rho and AUC are untouched. Mildly
-        # circular if sign accuracy is then scored on those same candidates, so the unlabelled
-        # median is recorded as the non-circular alternative.
+        # Candidate-median centring: d has no fixed zero, so its raw SIGN is not interpretable.
         cand_rows = candidates_only(effect_df)
         for d_col in [c for c in effect_df.columns if c.startswith(("d_", "dg_", "dgp_"))]:
             cand_median = float(cand_rows[d_col].median()) if cand_rows is not None and not cand_rows.empty else np.nan
@@ -3011,9 +2877,7 @@ for group_name, cell_types in CELL_TYPE_GROUPS.items():
             zscore_candidate_df.to_csv(csv_path, index=False)
             logger.info(f"Saved z-score candidate scores → {csv_path}")
 
-    # =========================================================================
     # 8. LOG TOP HITS
-    # =========================================================================
     logger.info(f"\n=== TOP 10 MEM/EFF−EXHAUST NET (mem/eff-favoring) [{group_name}] (REEP5 corrected) ===")
     for _, r in reep5_results_df.sort_values("mem_eff_minus_exhaust_delta", ascending=False).head(10).iterrows():
         logger.info(f"  {r['perturbation']:20s} [{r['split']:8s}]  "
@@ -3079,9 +2943,7 @@ for group_name, cell_types in CELL_TYPE_GROUPS.items():
                         f"cyto_z={r['cyto_zscore']:+.4f}  mem_eff_z={r['mem_eff_zscore']:+.4f}  exhaust_z={r['exhaust_zscore']:+.4f}  "
                         f"net_cyto_z={r['cyto_minus_exhaust_zscore']:+.4f}  net_mem_eff_z={r['mem_eff_minus_exhaust_zscore']:+.4f}")
 
-    # =========================================================================
     # 9. PER-PERTURBATION GENE-LEVEL CSV (signature genes only)
-    # =========================================================================
     logger.info(f"Generating per-perturbation gene CSVs for group '{group_name}'...")
     gene_csv_dir = signature_pert_results_save_dir / f"gene_scores_{group_name}"
     gene_csv_dir.mkdir(parents=True, exist_ok=True)
@@ -3108,9 +2970,7 @@ for group_name, cell_types in CELL_TYPE_GROUPS.items():
             gene_csv_dir / f"{pert_key}_gene_scores.csv", index=False
         )
 
-    # =========================================================================
     # 10. SCATTER PLOT
-    # =========================================================================
 
     # REEP5 scatter plot
     fig, ax = plt.subplots(figsize=(11, 8))
@@ -3452,9 +3312,7 @@ for group_name, cell_types in CELL_TYPE_GROUPS.items():
         plt.close()
         logger.info(f"Saved z-score scatter → {zscore_scatter_path}")
 
-    # =========================================================================
     # 11. BAR CHART
-    # =========================================================================
 
     # REEP5 bar charts
     handles2 = [mpatches.Patch(color="#228833", label="Cytotoxicity-enhancing"),

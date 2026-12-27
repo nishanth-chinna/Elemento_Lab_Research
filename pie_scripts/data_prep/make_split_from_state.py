@@ -1,19 +1,13 @@
 #!/usr/bin/env python
 """Give PIE the SAME per-context 70/15/15 split STATE uses, so the two are comparable.
 
-PIE's perturbation set is a strict SUBSET of STATE's in every context, so PIE can simply
-inherit STATE's assignment: a (context, perturbation) pair held out for PIE is then the same
-pair held out for STATE, with the same label. Metrics restricted to the shared pairs are
-directly comparable.
-
-Two things need handling:
-
-  repair   A perturbation may exist in 3 STATE contexts but only 2 PIE contexts. If STATE
-           held it out in 2, PIE would have it held out in ALL of its own contexts and its
-           embedding would never train. Those pairs are moved back to train (PIE-side only),
-           which is why PIE's fractions land a little off 70/15/15.
-  test     `pie` reads only train.json and val.json (pie/data/splits.py: SPLIT_FILES), so
-           test.json is written for `pie eval split_path=...` rather than for training.
+PIE's perturbation set is a strict SUBSET of STATE's in every context, so PIE inherits
+STATE's assignment and metrics restricted to the shared pairs compare directly. Two fixes:
+a perturbation in 3 STATE contexts but only 2 PIE contexts, held out in 2, would be held out
+in ALL of PIE's and never train its embedding, so those pairs are moved back to train
+(PIE-side only) -- which is why PIE's fractions land a little off 70/15/15. And `pie` reads
+only train.json and val.json (pie/data/splits.py: SPLIT_FILES), so test.json is written for
+`pie eval split_path=...` rather than for training.
 """
 import argparse
 import json

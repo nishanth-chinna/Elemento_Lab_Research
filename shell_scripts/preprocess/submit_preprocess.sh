@@ -6,9 +6,8 @@
 #SBATCH -o ${PROJECT_ROOT}/logs/preprocess/preprocess_%x_%j.out
 #SBATCH -e ${PROJECT_ROOT}/logs/preprocess/preprocess_%x_%j.err
 #
-# Preprocessing only. Runs on scu-cpu because no stage here touches a GPU; the finetune and
-# predict stages have their own GPU submit scripts (submit_job_cd4_perturb.sh /
-# submit_job_GSE119450.sh).
+# Preprocessing only, on scu-cpu: no stage here touches a GPU. The finetune and predict
+# stages have their own GPU submit scripts.
 #
 # Usage:
 #   sbatch submit_preprocess.sh <dataset> [condition]
@@ -22,13 +21,6 @@
 #   sbatch -J pre-cd8    submit_preprocess.sh GSE119450
 #   sbatch -J pre-nostim submit_preprocess.sh GSE119450 nostim
 #
-# All three CD4 conditions:
-#   for c in rest stim8hr stim48hr; do
-#     sbatch -J "pre-$c" submit_preprocess.sh cd4_perturb $c
-#   done
-#
-# -J is set per submission so squeue is readable; SBATCH directives cannot see the script's
-# own arguments, so the name has to come from the sbatch command line.
 
 set -euo pipefail
 
@@ -62,18 +54,15 @@ echo " started    : $(date)"
 echo "=================================================="
 
 module load anaconda3
-# ~/.bashrc line 18 invokes an alias as a command. Aliases are not expanded in a
-# non-interactive shell, so it returns 127. Harmless in itself, and it has always printed
-# that warning, but `set -e` promotes it to a fatal error and the job dies before doing any
-# work. Suspend errexit across the source only; it is needed just to put conda on PATH.
+# ~/.bashrc invokes an alias, which returns 127 in a non-interactive shell and `set -e`
+# then makes fatal. Suspend errexit across the source only; it just puts conda on PATH.
 set +e
 source ~/.bashrc
 set -e
 conda activate ${PROJECT_ROOT}/envs/scgpt_conda
 echo "Activated conda environment"
 
-# cd4_perturb resolves its data paths relative to the working directory; GSE119450 resolves
-# them from __file__ and does not care. cd covers both.
+# cd4_perturb resolves data paths from the working directory; GSE119450 from __file__.
 cd "$WORKDIR"
 
 if [ -n "$CONDITION" ]; then

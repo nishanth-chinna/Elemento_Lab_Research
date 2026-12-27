@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
-"""
-Full figure + table set for the fine-tuning test metrics, CD4 and CD8 side by side.
+"""Full figure + table set for the fine-tuning test metrics, CD4 and CD8 side by side.
 
-Same output structure as the earlier workbook-based summary (4 figures + 3 CSVs) but
-reads the initial/final metric CSVs this pipeline writes, covers both datasets, and keeps
-CD4/CD8 as columns so the same design factors line up.
+Design factors are identical in both screens -- condition x architecture (scGPT | scGenePT) x
+learning rate = 3 x 2 x 5 = 30 runs -- but the conditions differ by screen (rest/stim8hr/
+stim48hr vs nostim/stim/full), so each column carries its own legend.
 
-Design factors, identical in both screens:
-    condition x architecture (scGPT | scGenePT) x learning rate  =  3 x 2 x 5 = 30 runs
-Conditions differ by screen (rest/stim8hr/stim48hr vs nostim/stim/full), so each column
-carries its own legend -- the three categorical colours are dataset-local by necessity.
-
-Outputs (to ../../../figures and alongside this script):
-    F1  metrics_by_lr_condition_arch.png     all 8 metrics vs learning rate
-    F2  metrics_heatmaps.png                 condition x arch rows, lr columns
-    F3  scgenept_advantage_cd4_cd8.png       paired scGenePT - scGPT, sign-corrected
-    F4  key_metrics_grouped_bars.png         4 headline metrics as grouped bars
-    T1  best_config_per_metric.csv
-    T2  overall_ranking.csv
-    T3  scgenept_advantage_summary.csv
+Writes F1 metrics_by_lr_condition_arch, F2 metrics_heatmaps, F3 scgenept_advantage_cd4_cd8
+(paired, sign-corrected), F4 key_metrics_grouped_bars, plus best_config_per_metric.csv,
+overall_ranking.csv and scgenept_advantage_summary.csv.
 """
 import os
 import re, sys
@@ -79,7 +68,7 @@ def load(path, conds):
     return d.sort_values(["cond", "arch", "lr"]), dict(zip(conds, (C1, C2, C3)))
 
 
-def _tidy(ax, logy=False):
+def tidy(ax, logy=False):
     ax.set_facecolor(SURF)
     ax.grid(axis="y", color=GRID, lw=0.7); ax.set_axisbelow(True)
     ax.tick_params(labelsize=9, colors=INK2, length=3)
@@ -101,7 +90,7 @@ def fig_metric_vs_lr(data):
                     s = d[(d["cond"] == cond) & (d.arch == arch)].set_index("lr")
                     ax.plot(range(len(LR)), s[f"final_{m}"].reindex(LR).values, ls,
                             marker=mk, color=col, lw=1.9, ms=7.5, mec=SURF, mew=1.2)
-            _tidy(ax, logy=DIRECTION[m] < 0)
+            tidy(ax, logy=DIRECTION[m] < 0)
             ax.set_xticks(range(len(LR))); ax.set_xticklabels(LR, fontsize=9.5, color=INK2)
             arrow = "higher is better" if DIRECTION[m] > 0 else "lower is better"
             ax.set_title(f"{LABEL[m]}   ({arrow})", fontsize=11, color=INK, pad=8)
@@ -190,7 +179,7 @@ def fig_scgenept(data):
                        edgecolor=SURF, linewidth=1.0)
                 ok = ~np.isnan(adv); wins += int((adv[ok] > 0).sum()); tot += int(ok.sum())
             ax.axhline(0, color=INK2, lw=1.0, zorder=3)
-            _tidy(ax)
+            tidy(ax)
             ax.set_xticks(x); ax.set_xticklabels(LR, fontsize=9.5, color=INK2)
             ax.set_title(f"{LABEL[m]}   —   scGenePT wins {wins}/{tot}",
                          fontsize=10.5, color=INK, pad=8)
@@ -229,7 +218,7 @@ def fig_key_bars(data):
                 ax.bar(x + (gi - 2.5) * w, v, w * 0.9, color=P[cd],
                        hatch="" if a == "scGPT" else "///",
                        edgecolor=SURF, linewidth=0.8, zorder=2)
-            _tidy(ax, logy=DIRECTION[m] < 0)
+            tidy(ax, logy=DIRECTION[m] < 0)
             ax.set_xticks(x); ax.set_xticklabels(LR, fontsize=9.5, color=INK2)
             arrow = "higher is better" if DIRECTION[m] > 0 else "lower is better"
             ax.set_title(f"{LABEL[m]}   ({arrow})", fontsize=11, color=INK, pad=8)
@@ -262,18 +251,9 @@ LINE_SEP = "#d8d7d2"           # neutral gray = baseline, slot-1 blue = fine-tun
 
 
 def fig_boxplots(data):
-    """
-    Pretrained vs fine-tuned held-out metrics, split by architecture, both screens.
+    """Pretrained vs fine-tuned held-out metrics, split by architecture, both screens.
 
-    "Pretrained" is each run's initial_test_metrics.json -- the model scored before any
-    fine-tuning. It depends on condition and architecture but not on learning rate (the
-    five lr copies agree to ~1e-5), so it is collapsed to ONE point per condition:
-    n=3 per (screen, architecture). A 3-point box is only a rough summary; the points
-    themselves are the data. scGenePT's pretrained values differ from scGPT's because its
-    GO-embedding layers start randomly initialised -- no pretrained scGenePT checkpoint exists.
-
-    colour = architecture; hatched = pretrained, solid = fine-tuned.
-    """
+    Pretrained is lr-independent (one point per condition, n=3); hatched = pretrained."""
     rng = np.random.default_rng(0)
     ARCH_COL = {"scGPT": C1, "scGenePT": C2}
     ARCH_MK = {"scGPT": "o", "scGenePT": "s"}
@@ -306,7 +286,7 @@ def fig_boxplots(data):
                            s=34, color=col, edgecolors=SURF, linewidths=0.9, zorder=3)
                 ticks[x] = (f"{'pretrained' if stage == 'pre' else 'fine-tuned'}\n"
                             f"n={len(v)}\n{np.median(v):.3g}")
-        _tidy(ax, logy=DIRECTION[m] < 0)
+        tidy(ax, logy=DIRECTION[m] < 0)
         ax.set_xticks(list(ticks)); ax.set_xticklabels(list(ticks.values()),
                                                      fontsize=7.8, color=INK2, linespacing=1.3)
         ax.tick_params(axis="x", length=0, pad=6)
@@ -338,15 +318,9 @@ def fig_boxplots(data):
     plt.close(fig)
 
 def fig_boxplots_by_condition(data):
-    """
-    Same comparison as fig_boxplots, split by biological condition as small multiples.
+    """Same comparison as fig_boxplots, split by biological condition as small multiples.
 
-    rows = metric, columns = condition (CD4's three, then CD8's three). In each panel:
-    fine-tuned boxes per architecture, n=5 (one per learning rate), and the pretrained
-    value as a single hollow marker beside its box -- n=1, because the pretrained
-    evaluation does not depend on learning rate, so a box would be meaningless.
-    y is shared across a row so conditions are directly comparable.
-    """
+    Rows = metric, columns = condition; pretrained is one hollow marker (n=1, lr-independent)."""
     rng = np.random.default_rng(0)
     ARCH_COL = {"scGPT": C1, "scGenePT": C2}
     ARCH_MK = {"scGPT": "o", "scGenePT": "s"}
@@ -374,7 +348,7 @@ def fig_boxplots_by_condition(data):
                 ax.scatter(xf + rng.uniform(-0.13, 0.13, len(ft)), ft, marker=ARCH_MK[arch],
                            s=26, color=col, edgecolors=SURF, linewidths=0.8, zorder=3)
                 ticks[xp] = "pre"; ticks[xf] = "tuned"
-            _tidy(ax, logy=DIRECTION[m] < 0)
+            tidy(ax, logy=DIRECTION[m] < 0)
             ax.set_xticks(list(ticks)); ax.set_xticklabels(list(ticks.values()), fontsize=8, color=INK2)
             ax.tick_params(axis="x", length=0)
             ax.set_xlim(-0.45, 2.62)
@@ -449,13 +423,9 @@ def tables(data):
 
 
 def rank_table(data):
-    """
-    Rank every run under every metric independently. 1 = best, direction-corrected,
-    so a low rank always means good regardless of whether the metric is maximised
-    or minimised. `mean_rank` averages across all 8; `rank_spread` is max-min, which
-    exposes runs that look excellent under one metric and terrible under another --
-    the metrics do not agree, so a small spread is itself a quality signal.
-    """
+    """Rank every run under every metric independently, 1 = best, direction-corrected.
+
+    `rank_spread` (max-min) exposes runs that win on one metric and lose on another."""
     out = []
     for name, ntest, d, P in data:
         g = d[["run", "cond", "arch", "lr"]].copy()

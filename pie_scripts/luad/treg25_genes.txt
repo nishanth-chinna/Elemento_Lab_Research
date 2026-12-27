@@ -1,0 +1,43 @@
+# treg25 -- the reported Treg readout panel.
+# Top 25 by DONOR-LEVEL pseudobulk DE, Tregs vs Naive/TCM in the LUAD CD4 cohort:
+# FDR<0.05, then ranked on mean log1p-CP10K difference (not log2FC, which picks
+# unexpressed genes, and not FDR, which picks housekeeping).
+#
+# Scored with AUCell on PIE's predicted LUAD profiles. NEGATIVE delta_aucell =
+# Treg signature reduced = the favourable direction, because immunosuppressive
+# Tregs are elevated in preinvasive LUAD.
+#
+# Report it in the luad_treg context at the SOLVED maxRank (497, where control
+# AUCell = 0.50). At that cutoff 21/25 of these genes fall inside the rank
+# threshold and the panel beats an expression-matched null at z=+5.41. Larger
+# maxRanks drive control AUCell to 0.82-0.94, where AUCell saturates and the
+# statistic is not interpretable.
+#
+# This is the WITH-LINEAGE variant, the one the reported ranking uses. The
+# _nolin variant in data/panels/grid_pseudobulk/ is a different gene selection,
+# and it is the one protected_readouts.txt was built from.
+TNFRSF4
+TNFRSF18
+CTLA4
+TIGIT
+IL2RA
+RTKN2
+FOXP3
+DUSP4
+BATF
+TNFRSF1B
+IKZF2
+RGS1
+LAIR2
+TBC1D4
+PMAIP1
+IL32
+TNFRSF9
+CTSC
+CD27
+GBP5
+GBP2
+ENTPD1
+CARD16
+STAM
+ICOS

@@ -1,25 +1,14 @@
 #!/usr/bin/env python3
 """Every scGPT run against the mean-effect baseline of ITS OWN dataset.
 
-A single run is not "scGPT": there are 85 runs over 3 conditions x 5 learning rates x
-{plain, scGenePT} x {v1, v2, v3}. Each generation is a DIFFERENT dataset with its own
-held-out split and gene axis, so each needs its own baseline -- a lift computed against
-the wrong dataset's baseline is meaningless.
-
-Three baselines, scored with GEARS' own metric definitions:
-  mean       mean truth delta over that dataset's TRAIN perturbations (constant)
-  no_change  predict zero delta, i.e. the control profile -- the Nature Methods 2025
-             "no change" baseline
-  linear     RIDGE fitted from the perturbed gene's position in CONTROL gene-space to the
-             delta vector, trained on TRAIN perturbations only -- the "simple linear model"
-             those papers report matching deep learning on unseen genes.
-             Features = the gene's loadings on the top PCs of the control cell x gene
-             matrix, i.e. its co-expression context. An earlier version used ESM2 protein
-             embeddings and was useless (pearson_delta_de 0.024 vs the mean's 0.202):
-             protein sequence does not carry the transcriptional response.
-
-Replicate runs (seed/variant suffixes) are EXCLUDED by default: 17 of them are the same
-stim8hr 5e-6 config and inflate whichever arch they belong to.
+A single run is not "scGPT": runs span conditions, learning rates and generations, and each
+generation is a DIFFERENT dataset with its own split and gene axis, so a lift against the
+wrong dataset's baseline is meaningless. Three baselines, scored with GEARS' own metric
+definitions: `mean` (mean truth delta over that dataset's TRAIN perturbations), `no_change`
+(zero delta, i.e. the control profile), and `linear` (ridge from the perturbed gene's
+loadings on the top PCs of the control cell x gene matrix -- its co-expression context, not
+its protein sequence). Replicate runs are EXCLUDED by default: they repeat one config and
+inflate whichever arch they belong to.
 """
 from __future__ import annotations
 import os

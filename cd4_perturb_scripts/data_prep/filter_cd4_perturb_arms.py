@@ -35,9 +35,7 @@ logger.info(f"Running on {time.strftime('%Y-%m-%d %H:%M:%S')}")
 logger.info(sys.path)
 logger.info("Imports successful.")
 
-# ============================================================
 # CONFIG
-# ============================================================
 PERT_COL        = 'perturbed_gene_name'   # cell-file obs col == target_contrast_gene_name in DE_stats
 NTC_LABEL       = 'NTC'                    # <-- CONFIRM against the preflight value_counts below
 FRAC_PER_PERT   = 0.10
@@ -82,20 +80,7 @@ if OUT_PATH.resolve() in {p.resolve() for p in V1_PATHS if p.exists()} or not OU
 # files. The untagged filter used a flat DATA_DIR/_tmp_{donor}_selected.h5ad, which collides across jobs.
 TMP_DIR = DATA_DIR / f"_tmp_{data_name}_{OUT_TAG}"
 
-# The BACKGROUND arm keeps the original strict gates. The PRIORITY arm (curated
-# signature-relevant knockouts) uses a looser KNOCKDOWN gate, because 11 of the rho
-# candidates miss pct_kd>75 by a small margin while being highly expressed -- SOCS1 61%
-# at baseMean 389, CBLB 68% at 194, and CUL5/ELOB at 74.5/74.6%. A 60% knockdown of a
-# gene that abundant is still a real perturbation, and without them the ranking keeps
-# being scored on candidates that have no ground truth.
-#
-# The baseMean gate is the SAME as the background arm's (10), deliberately. An earlier
-# version used 25, which made the priority gate STRICTER than the background gate on that
-# axis -- so a gene curated specifically for inclusion could be rejected from its arm while
-# still being eligible as random background filler. That cost 17 gene-conditions, all with
-# excellent knockdowns (81-97%) and 267-1159 cells, among them TCF7 (baseMean 17.7, the
-# canonical stem-like/memory TF), PDCD1 in stim48hr (12.6), FOXP3 (17.2) and NR4A2 (11.9).
-# Keep PRI_GATE_BASEMEAN <= BG_GATE_BASEMEAN so the priority arm is never the stricter one.
+# Priority arm uses a looser knockdown gate; same baseMean gate as background.
 BG_GATE_BASEMEAN   = float(os.environ.get("BG_GATE_BASEMEAN", 10))
 BG_GATE_KD         = float(os.environ.get("BG_GATE_KD", 75))
 PRI_GATE_BASEMEAN  = float(os.environ.get("PRI_GATE_BASEMEAN", 10))
@@ -119,9 +104,7 @@ PATHS = {
 }
 logger.info(f"Donor files: {PATHS}")
 
-# ============================================================
 # DE-STATS: pick which perturbations to keep (unchanged logic)
-# ============================================================
 p = "" + os.environ.get("PROJECT_ROOT", ".") + "/data/cd4_perturb_data/GWCD4i.DE_stats.h5ad"
 with h5py.File(p, "r") as f:
     logger.info(list(f.keys()))
@@ -227,12 +210,12 @@ for g in ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","G
 # known reason. They cannot bias the ranking -- luad_aucell_rank.py --exclude-panel-perts
 # drops panel-member perturbations from the result by construction. Falls back to the legacy
 # checkpoint set if the shared list is absent.
-def _protected_readouts_path():
+def protected_readouts_path():
     """data/panels/ when the data tree is present, else the copy shipped in the repo."""
-    from pathlib import Path as _P
-    import os as _os
-    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
-    here = _P(__file__).resolve()
+    from pathlib import Path as P
+    import os
+    cands = [P(os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = P(__file__).resolve()
     for up in (2, 3):
         if len(here.parents) > up:
             cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
@@ -242,13 +225,13 @@ def _protected_readouts_path():
             return c
     return cands[0]
 
-_PROT_LIST = _protected_readouts_path()
-if _PROT_LIST.is_file():
-    _readouts = [l.strip() for l in open(_PROT_LIST) if l.strip() and not l.startswith("#")]
+PROT_LIST = protected_readouts_path()
+if PROT_LIST.is_file():
+    readouts = [l.strip() for l in open(PROT_LIST) if l.strip() and not l.startswith("#")]
 else:
-    _readouts = ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","GZMB"]
-reg_genes = [g for g in _readouts if g in kept]
-logger.info(f"READOUT perturbations forced in: {len(reg_genes)}/{len(_readouts)} protected "
+    readouts = ["TOX","PDCD1","HAVCR2","LAG3","TIGIT","PRDM1","BATF","IRF4","NR4A1","GZMB"]
+reg_genes = [g for g in readouts if g in kept]
+logger.info(f"READOUT perturbations forced in: {len(reg_genes)}/{len(readouts)} protected "
             f"genes are perturbed in this pool -> {reg_genes}")
 
 logger.info(DE_adata.obs["n_total_genes_category"].value_counts())
@@ -259,13 +242,7 @@ logger.info(f"High effect perturbations: {high_effect_perts}")
 logger.info(f"Medium effect perturbations: {medium_effect_perts}")
 logger.info(f"Low effect perturbations: {low_effect_perts}")
 
-# ---------------------------------------------------------------------------
-# SELECTION: two arms.
-#   priority   -- every curated signature-relevant KO that clears the loose gate
-#   background -- stratified random draw, as the untagged filter did, from genes NOT already in priority
-# The untagged filter drew 250 perturbations at random within effect tiers and so contained only ~6 of
-# the 62 genes the ranking is scored on; the other 52 had no ground truth at all.
-# ---------------------------------------------------------------------------
+# Two arms: priority (curated, off by default) and a stratified-random background.
 PRIORITY_GENES = {l.strip() for l in open(PRIORITY_FILE)
                   if l.strip() and not l.startswith("#")}
 pri_pool = set(DE_pri.obs["target_contrast_gene_name"].astype(str))
@@ -308,8 +285,8 @@ if os.environ.get("DRY_RUN", "0") == "1":
     logger.info("=" * 78)
     logger.info(f"DRY RUN [{path_str}] -- selection only, no cell files read")
     logger.info("=" * 78)
-    _arms = pd.Series([ARM.get(g, "unknown") for g in selected_perts]).value_counts()
-    logger.info(f"arms:\n{_arms.to_string()}")
+    arms = pd.Series([ARM.get(g, "unknown") for g in selected_perts]).value_counts()
+    logger.info(f"arms:\n{arms.to_string()}")
     logger.info(f"TOTAL perturbations that would be extracted: {len(selected_perts)}")
     logger.info(f"would write : {OUT_PATH}")
     logger.info(f"scratch dir : {TMP_DIR}")
@@ -318,12 +295,7 @@ if os.environ.get("DRY_RUN", "0") == "1":
     logger.info(f"output exists already? {os.path.exists(OUT_PATH)}")
     sys.exit(0)
 
-# ============================================================
-# CELL FILES: low-memory raw-CSR slab reader
-#   - reads X's data/indices/indptr directly (never builds the full matrix)
-#   - one large contiguous read per SLAB -> sequential I/O, no thrash
-#   - keeps only selected perturbations (+ capped NTC controls)
-# ============================================================
+# Raw-CSR slab reader: reads data/indices/indptr directly, one contiguous read per slab, never building the full matrix.
 def resolve_symbol_col(var):
     """Return the var column holding gene symbols (explicit override, else first candidate present)."""
     if VAR_SYMBOL_COL and VAR_SYMBOL_COL in var.columns:
@@ -531,10 +503,10 @@ if len(failing):
     logger.info(f"Below-floor perts (total HQ cells):\n{failing.to_string()}")
 
 # surface priority regulators explicitly -- do not let one drop out silently
-_dropped_priority = [g for g in priority_perts
+dropped_priority = [g for g in priority_perts
                      if int(census_total.get(g, 0)) < MIN_CELLS_FLOOR]
 logger.info(f"PRIORITY genes below the {MIN_CELLS_FLOOR}-cell floor "
-            f"({len(_dropped_priority)}/{len(priority_perts)}): {_dropped_priority}")
+            f"({len(dropped_priority)}/{len(priority_perts)}): {dropped_priority}")
 for g in priority_perts:
     tot = int(census_total.get(g, 0))
     logger.info(f"  priority {g}: {tot} HQ cells -> "
@@ -551,7 +523,6 @@ if DROP_BELOW_FLOOR:
     logger.info(f"Dropping below-floor perts; {len(selected_set)} perturbations remain")
 else:
     logger.info(f"Keeping below-floor perts but flagging them in obs['below_floor']")
-# ---------------------------------------------------------------------------
 
 # process donors one at a time; write each subset to a temp file to bound peak memory
 donor_tmp = {}
@@ -590,8 +561,8 @@ merged = ad.concat(subs, axis=0, join="inner", label="donor", index_unique="-")
 # Provenance: which arm each cell's perturbation came from, carried into obs so
 # downstream scoring can split on it without re-deriving the lists -- and so a priority
 # gene can never be mistaken for background.
-_pv = merged.obs[PERT_COL].astype(str)
-merged.obs["selection_arm"] = _pv.map(lambda g: ARM.get(g, "ntc" if g == NTC_LABEL else "unknown"))
+pv = merged.obs[PERT_COL].astype(str)
+merged.obs["selection_arm"] = pv.map(lambda g: ARM.get(g, "ntc" if g == NTC_LABEL else "unknown"))
 logger.info(f"selection_arm counts:\n{merged.obs['selection_arm'].value_counts().to_string()}")
 for c in merged.obs.select_dtypes("category"):
     merged.obs[c] = merged.obs[c].cat.remove_unused_categories()

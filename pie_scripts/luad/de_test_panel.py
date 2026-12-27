@@ -106,8 +106,8 @@ def main():
     d = d[d.gene.isin(axis)].copy()
     # A new contrast has no panel yet: the DE has to run before build_panels_pseudobulk.py
     # can select one, so a missing file is not an error on the first pass.
-    _pf = Path(a.panel_dir) / f"{a.contrast}{a.panel_size}_genes.txt"
-    panel = [l.strip() for l in open(_pf) if l.strip()] if _pf.exists() else []
+    pf = Path(a.panel_dir) / f"{a.contrast}{a.panel_size}_genes.txt"
+    panel = [l.strip() for l in open(pf) if l.strip()] if pf.exists() else []
     d["in_panel"] = d.gene.isin(panel)
     out = Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)
     d.sort_values("mean_diff_pseudobulk", ascending=False).to_csv(
@@ -124,8 +124,8 @@ def main():
     # DOWN-regulated genes among the p-floor ties (the naive markers).
     lowest = d[d.fdr <= d.fdr.min() + 1e-12]
     topf = set(lowest.nlargest(a.panel_size, "mean_diff_pseudobulk").gene)
-    from scipy.stats import spearmanr as _sr
-    print(f"log2fc vs the panel's mean-diff ranking: rho = {_sr(d.log2fc, d.mean_diff_pseudobulk)[0]:+.3f}")
+    from scipy.stats import spearmanr as sr
+    print(f"log2fc vs the panel's mean-diff ranking: rho = {sr(d.log2fc, d.mean_diff_pseudobulk)[0]:+.3f}")
     print(f"mean-diff top {a.panel_size} vs (lowest-FDR, largest-effect) top {a.panel_size}: "
           f"{len(set(panel) & topf)}/{a.panel_size} shared")
     nfloor = int((d.p_wilcoxon <= d.p_wilcoxon.min() + 1e-15).sum())

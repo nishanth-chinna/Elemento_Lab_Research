@@ -1,19 +1,13 @@
 #!/usr/bin/env python
 """Slide figure: where does the prediction land on the expression scale?
 
-The claim is POSITIONAL -- the model, shown LUAD cells, returns the CD4 SCREEN control value --
-so the form is a number line per gene, not a table. Overlap is the evidence: the "LUAD
-predicted" marker sits on top of "CD4 screen control" and far from "LUAD control".
-
-Predicted markers are the MEAN over all 544 knockdowns with a +/-1 SD bar, which is the
-strongest honest statement available: whichever of the 544 genes you knock down, the
-prediction lands in the same place. The two control markers are fixed measured baselines.
-
-Colour encodes DATASET identity (2 categorical slots, blue=CD4 screen / orange=LUAD, the
-documented theme's adjacent pair); fill encodes measured-vs-predicted. Two channels rather
-than a 4-way palette, so the pairing stays readable and nothing rests on hue alone.
+The claim is POSITIONAL -- shown LUAD cells, the model returns the CD4 SCREEN control value --
+so the form is a number line per gene and overlap is the evidence. Predicted markers are the
+MEAN over all 544 knockdowns with a +/-1 SD bar, the strongest honest statement available:
+whichever gene you knock down, the prediction lands in the same place. Colour encodes DATASET
+identity (blue=CD4 screen, orange=LUAD) and fill encodes measured-vs-predicted -- two
+channels rather than a 4-way palette, so nothing rests on hue alone.
 """
-import os
 import argparse, os
 import numpy as np, pandas as pd
 import matplotlib

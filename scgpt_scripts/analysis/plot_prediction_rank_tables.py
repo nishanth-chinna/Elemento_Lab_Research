@@ -1,20 +1,13 @@
 #!/usr/bin/env python
-"""
-Ranked prediction tables as PNGs: one file per screen x metric x cell class.
+"""Ranked prediction tables as PNGs: one file per screen x metric x cell class.
 
-Replaces the stale rank_01_prediction_*.png pages, which predate the Cohen's d columns,
-the validity rules, the treg exclusion, the self-consistency rule and the centring. Reads
-run_summary_{cd4,cd8}.csv, so it always reflects whatever the summary table currently says.
+Reads run_summary_{cd4,cd8}.csv, so it always reflects whatever the summary table says. Four
+pages per screen x cell class (rho_z, rho_d, auc_z, auc_d), each carrying both AUC columns
+regardless of which metric it ranks on. Invalid rows are drawn greyed and sorted to the
+bottom with their reason rather than removed: a pretrained control sitting three places below
+the leader on rho_z is the whole argument for why rho alone is not enough.
 
-    python plot_prediction_rank_tables.py                  -> results/cd4_perturb/analysis/scgpt/rankings/plots/prediction/
-    python plot_prediction_rank_tables.py --metrics rho_d  -> just the d pages
-
-Four pages per screen x cell class: rho_z, rho_d, auc_z, auc_d. Every page carries both
-AUC columns regardless of which metric it ranks on.
-
-Invalid rows are drawn, greyed, and sorted to the bottom with their reason, rather than
-removed: a pretrained control sitting three places below the leader on rho_z is the whole
-argument for why rho alone is not enough, and deleting it hides that.
+    python plot_prediction_rank_tables.py [--metrics rho_d]
 """
 import os
 import argparse

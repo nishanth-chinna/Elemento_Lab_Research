@@ -1,21 +1,14 @@
 #!/usr/bin/env python3
 """Model vs perturbation-blind baselines on the delta, for PIE and scGPT.
 
-One recipe, applied to each model on its own data:
+One recipe per model: Pearson(predicted delta, true delta), NaN -> 0, averaged over held-out
+rows, scored over ALL genes and over the top-20 DE genes (= GEARS `pearson_delta_de`,
+gears/inference.py:486). PIE's delta is log fold change and delta_p (pseudobulk(ctx,pert) -
+ctrl mean(ctx), the same quantity as GEARS' delta); scGPT's is mean expression - control mean.
+Baselines are random scores and the MEAN training effect reused for every held-out
+perturbation, per context for PIE. scGPT's own values come from GEARS' pert_res.
 
-  metric    Pearson(predicted delta, true delta), NaN -> 0, averaged over held-out rows
-  gene sets ALL genes, and the top-20 DE genes (= GEARS `pearson_delta_de`,
-            gears/inference.py:486, de_idx = rank_genes_groups_cov_all[:20])
-  delta     PIE: log fold change (delta_p is a PROBABILITY and has no GEARS analogue)
-            scGPT: mean expression - control mean, as GEARS computes it
-  baselines random scores, and the MEAN training effect reused for every held-out
-            perturbation (per context for PIE)
-
-scGPT's own values come from GEARS' pert_res; only its baseline is computed here, so
-scGPT does not have to be re-run.
-
-    python delta_baselines.py --model pie
-    python delta_baselines.py --model scgpt
+    python delta_baselines.py --model pie|scgpt
 """
 from __future__ import annotations
 import os
@@ -47,7 +40,7 @@ def pear0(a, b):
 
 import argparse, json, pickle
 
-def _pca_fit(Z: np.ndarray, k: int) -> np.ndarray:
+def pca_fit(Z: np.ndarray, k: int) -> np.ndarray:
     """Top-k principal component scores of Z (rows = items). numpy-only."""
     Zc = Z - Z.mean(0)
     # economy SVD on the smaller dimension
@@ -56,7 +49,7 @@ def _pca_fit(Z: np.ndarray, k: int) -> np.ndarray:
     return U[:, :k] * S[:k]
 
 
-class _Ridge:
+class Ridge:
     """Closed-form multi-output ridge: W = (X'X + aI)^-1 X'Y."""
     def __init__(self, alpha=1.0): self.alpha = alpha
     def fit(self, X, Y):
@@ -70,7 +63,7 @@ class _Ridge:
         return (np.asarray(X, np.float64) - self.xm) @ self.W + self.ym
 
 
-def _lin_row(lin_model, cid, gi_name, pertn, pi, row, GF, dtrue, lt, okall, top, pear0,
+def lin_row(lin_model, cid, gi_name, pertn, pi, row, GF, dtrue, lt, okall, top, pear0,
              de_mask=None):
     """Fitted-linear predictions for one held-out row, in both delta_p and LFC space."""
     out = {"lin_dp": np.nan, "lin_dp_de": np.nan, "lin_dp_rmse": np.nan, "lin_dp_top20": np.nan,
@@ -142,7 +135,7 @@ def run_pie(a) -> None:
     sub = tr[rng_feat.permutation(tr.size)[:1500]] if tr.size > 1500 else tr
     Dtr = np.asarray(dp_m[np.sort(sub)], np.float32)
     Z = (Dtr - Dtr.mean(0)) / (Dtr.std(0) + 1e-8)
-    GF = _pca_fit(Z.T.astype(np.float64), min(30, min(Z.shape) - 1))
+    GF = pca_fit(Z.T.astype(np.float64), min(30, min(Z.shape) - 1))
     print(f"  gene-space features: {GF.shape[1]} PCs over {GF.shape[0]:,} genes "
           f"(from {sub.size} train rows)")
     mean_lfc_all = {c: asum[c] / np.maximum(an[c], 1) for c in ids}
@@ -161,12 +154,12 @@ def run_pie(a) -> None:
         Ydp = np.asarray(dp_m[srt], np.float64)
         # match the mean baseline's target exactly: LFC where the gene is DE, else 0.
         # fitting on all-gene nan_to_num LFC instead made the ridge a strawman on top-20.
-        _l = np.asarray(lfc_m[srt], np.float64)
-        _f = np.asarray(fdr_m[srt], np.float32); _t = tst_m[srt].astype(bool)
-        Ylf = np.where((_f < a.fdr) & _t & ~np.isnan(_l), np.nan_to_num(_l), 0.0)
+        lfc_srt = np.asarray(lfc_m[srt], np.float64)
+        fdr_srt = np.asarray(fdr_m[srt], np.float32); tst_srt = tst_m[srt].astype(bool)
+        Ylf = np.where((fdr_srt < a.fdr) & tst_srt & ~np.isnan(lfc_srt), np.nan_to_num(lfc_srt), 0.0)
         Xs = (Xtr - mu) / sd
-        lin_model[c] = (_Ridge(alpha=1.0).fit(Xs, Ydp),
-                        _Ridge(alpha=1.0).fit(Xs, Ylf), mu, sd)
+        lin_model[c] = (Ridge(alpha=1.0).fit(Xs, Ydp),
+                        Ridge(alpha=1.0).fit(Xs, Ylf), mu, sd)
         print(f"  linear baseline [{ctxn[c]}]: fitted on {len(gl)} train perturbations")
 
     t_ = pq.read_table(a.pred).to_pandas()
@@ -223,7 +216,7 @@ def run_pie(a) -> None:
                 "mean_dp_top20": (pear0(mean_dp[cid][top], dtrue[j][top]) if have_top else np.nan),
                 "noch_dp_rmse": float(np.sqrt((dtrue[j] ** 2).mean())),
                 # fitted linear
-                **_lin_row(lin_model, cid, gi_name, pertn, pi, idx[j], GF,
+                **lin_row(lin_model, cid, gi_name, pertn, pi, idx[j], GF,
                            dtrue[j], lt[j], okall, top if have_top else None, pear0,
                            d if have_de else None),
             })
@@ -262,10 +255,7 @@ def run_pie(a) -> None:
 def run_scgpt(a) -> None:
     """Baselines for ALL EIGHT metrics GEARS saved for scGPT.
 
-    scGPT stored no predicted expression, so its model values must come from pert_res; the
-    baselines are computed here from the dataset. Reconstructed baseline expression is
-    ctrl + mean_training_delta, which is exactly what GEARS compares its own pred against.
-    """
+    Model values come from pert_res (scGPT stored no expression); baseline = ctrl + mean delta."""
     import h5py, pandas as pd
     f = h5py.File(a.h5ad, "r")
     og = f["obs/condition"]

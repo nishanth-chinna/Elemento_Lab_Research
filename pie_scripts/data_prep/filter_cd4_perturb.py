@@ -40,9 +40,7 @@ logger.info(f"Running on {time.strftime('%Y-%m-%d %H:%M:%S')}")
 logger.info(sys.path)
 logger.info("Imports successful.")
 
-# ============================================================
 # CONFIG
-# ============================================================
 PERT_COL        = 'perturbed_gene_name'   # cell-file obs col == target_contrast_gene_name in DE_stats
 NTC_LABEL       = 'NTC'                    # <-- CONFIRM against the preflight value_counts below
 FRAC_PER_PERT   = 0.10
@@ -67,18 +65,7 @@ N_HIGH          = int(os.environ.get("N_HIGH", 100000))
 N_MED           = int(os.environ.get("N_MED", 1500))
 N_LOW           = int(os.environ.get("N_LOW", 400))
 
-# On-target knockdown gate, as a percentage. Was hardcoded at 75.
-#
-# Lowered to 50 because knockdown DEPTH turned out not to predict whether a perturbation
-# does anything: among rows passing baseMean>10 and on-target KD, 95-100% knockdown gives
-# 9.6% with n_DE>=100 while 70-85% knockdown gives 14.4% -- essentially flat, and slightly
-# non-monotonic. Meanwhile a 75% gate discards 23.6% of otherwise-valid perturbations.
-#
-# Note the gate is nearly redundant with the `on-target KD` filter above it, which is
-# exactly `ontarget_significant` (adj_p < 0.10 on the target gene's own DE test; the two
-# columns agree row-for-row). After baseMean>10 + on-target KD the knockdown median is
-# already 84.7%, and a >50 gate removes 8.4% of rows where >20 would remove 0.2%. So this
-# is a conservatism dial, not a validity check -- validity is `on-target KD`.
+# On-target knockdown gate, percent. 50, not 75: depth does not predict n_DE.
 
 # Cell-file reading (the 130-160 GB assigned_guide files)
 SLAB            = 200_000                  # rows per contiguous CSR read; lower if a slab's nnz is too big
@@ -112,9 +99,7 @@ PATHS = {
 }
 logger.info(f"Donor files: {PATHS}")
 
-# ============================================================
 # DE-STATS: pick which perturbations to keep (unchanged logic)
-# ============================================================
 p = "" + os.environ.get("PROJECT_ROOT", ".") + "/data/cd4_perturb_data/GWCD4i.DE_stats.h5ad"
 with h5py.File(p, "r") as f:
     logger.info(list(f.keys()))
@@ -128,30 +113,30 @@ logger.info('-' * 80)
 
 PANEL_WATCH = [g.strip() for g in os.environ.get(
     "REG_GENES", "LAG3,PDCD1,CTLA4,HAVCR2,TIGIT,TOX,LAYN,CXCL13").split(",") if g.strip()]
-_panel_trace = {}
-def _trace(stage):
+panel_trace = {}
+def trace(stage):
     present = set(DE_adata.obs["target_contrast_gene_name"].astype(str))
-    _panel_trace[stage] = {g: (g in present) for g in PANEL_WATCH}
+    panel_trace[stage] = {g: (g in present) for g in PANEL_WATCH}
 
-_trace("initial")
+trace("initial")
 
-_cat_before = DE_adata.obs['ontarget_effect_category'].value_counts()
-_nde_zero = int((DE_adata.obs['n_total_de_genes'] == 0).sum())
-_n_before = DE_adata.n_obs
+cat_before = DE_adata.obs['ontarget_effect_category'].value_counts()
+nde_zero = int((DE_adata.obs['n_total_de_genes'] == 0).sum())
+n_before = DE_adata.n_obs
 DE_adata = DE_adata[DE_adata.obs['ontarget_effect_category'] == 'on-target KD', :].copy()
 # Also removes 'putative off-target' and every n_DE==0 row; hence no separate n_DE gate.
-logger.info(f"GATE 1  ontarget_effect_category == 'on-target KD': {_n_before} -> {DE_adata.n_obs} rows")
-for _c in ("putative off-target", "no on-target KD"):
-    logger.info(f"   also excludes category {_c!r}: {int(_cat_before.get(_c, 0))} rows")
-logger.info(f"   also excludes every n_DE == 0 row ({_nde_zero} of them, the 'no effect' tier),")
+logger.info(f"GATE 1  ontarget_effect_category == 'on-target KD': {n_before} -> {DE_adata.n_obs} rows")
+for cat_name in ("putative off-target", "no on-target KD"):
+    logger.info(f"   also excludes category {cat_name!r}: {int(cat_before.get(cat_name, 0))} rows")
+logger.info(f"   also excludes every n_DE == 0 row ({nde_zero} of them, the 'no effect' tier),")
 logger.info( "   which is why no explicit n_DE filter is applied later")
-_trace("gate1_ontargetKD")
+trace("gate1_ontargetKD")
 
 DE_adata = DE_adata[DE_adata.obs['target_baseMean'] > 10, :].copy()
-_trace("gate2_baseMean")
+trace("gate2_baseMean")
 
 DE_adata = DE_adata[DE_adata.obs['culture_condition'] == path_str, :].copy()
-_trace("gate3_condition")
+trace("gate3_condition")
 
 logger.info(DE_adata.obs['ontarget_effect_size'].describe())
 logger.info(DE_adata.obs['ontarget_significant'].value_counts())
@@ -194,21 +179,21 @@ logger.info('-' * 80)
 # Accurate heading: DROP_PERTS has also run by this point, so this is not "after the
 # pct_knockdown filter" but after every perturbation-level gate.
 logger.info('After ALL perturbation-level gates (1-6), the following genes are present:')
-_trace("all_gates")
+trace("all_gates")
 kept = DE_adata.obs["target_contrast_gene_name"].unique()
 logger.info("PANEL WATCHLIST: where each gene drops out")
-_st = list(_panel_trace)
-logger.info("   " + "gene".ljust(9) + "".join(x[:17].ljust(18) for x in _st))
-for _g in PANEL_WATCH:
-    logger.info("   " + _g.ljust(9) + "".join(
-        ("yes" if _panel_trace[k][_g] else "-").ljust(18) for k in _st))
+st = list(panel_trace)
+logger.info("   " + "gene".ljust(9) + "".join(x[:17].ljust(18) for x in st))
+for watch_gene in PANEL_WATCH:
+    logger.info("   " + watch_gene.ljust(9) + "".join(
+        ("yes" if panel_trace[k][watch_gene] else "-").ljust(18) for k in st))
 # Bypasses the tier draw only, never a gate (`if g in kept`). REG_GENES="" for a pure draw.
 # Exhaustion panel; only LAG3/PDCD1/CTLA4/HAVCR2 can actually pass the gates.
-_REG_DEFAULT = "LAG3,PDCD1,CTLA4,HAVCR2,TIGIT,TOX,LAYN,CXCL13"
-_reg_requested = [g.strip() for g in os.environ.get("REG_GENES", _REG_DEFAULT).split(",") if g.strip()]
-reg_genes = [g for g in _reg_requested if g in kept]
-logger.info(f"REG_GENES requested {len(_reg_requested)}, surviving gates 1-6: {sorted(reg_genes)}")
-logger.info(f"   blocked by gates (NOT force-added): {sorted(set(_reg_requested) - set(reg_genes))}")
+REG_DEFAULT = "LAG3,PDCD1,CTLA4,HAVCR2,TIGIT,TOX,LAYN,CXCL13"
+reg_requested = [g.strip() for g in os.environ.get("REG_GENES", REG_DEFAULT).split(",") if g.strip()]
+reg_genes = [g for g in reg_requested if g in kept]
+logger.info(f"REG_GENES requested {len(reg_requested)}, surviving gates 1-6: {sorted(reg_genes)}")
+logger.info(f"   blocked by gates (NOT force-added): {sorted(set(reg_requested) - set(reg_genes))}")
 
 logger.info(DE_adata.obs["n_total_genes_category"].value_counts())
 high_effect_perts = DE_adata.obs[DE_adata.obs["n_total_genes_category"] == ">10 DE genes"]["target_contrast_gene_name"].unique().tolist()
@@ -222,10 +207,10 @@ rng = np.random.default_rng(SEED)
 selected_perts = rng.choice(high_effect_perts, size=min(N_HIGH, len(high_effect_perts)), replace=False).tolist()
 selected_perts += rng.choice(medium_effect_perts, size=min(N_MED, len(medium_effect_perts)), replace=False).tolist()
 selected_perts += rng.choice(low_effect_perts, size=min(N_LOW, len(low_effect_perts)), replace=False).tolist()
-_drawn = set(selected_perts)
-selected_perts = list(_drawn | set(reg_genes))
-_injected = sorted(set(reg_genes) - _drawn)
-logger.info(f"REG_GENES actually INJECTED (drawn={len(_drawn)}): {_injected}")
+drawn = set(selected_perts)
+selected_perts = list(drawn | set(reg_genes))
+injected = sorted(set(reg_genes) - drawn)
+logger.info(f"REG_GENES actually INJECTED (drawn={len(drawn)}): {injected}")
 logger.info( "   these would have been missed by the random draw; the rest were already in it,")
 logger.info( "   so the dataset is the tier draw PLUS exactly these genes, not a pure random sample")
 logger.info(f"Selected perturbations for downstream analysis: {selected_perts}")
@@ -233,12 +218,7 @@ logger.info(f"Total selected perturbations: {len(selected_perts)}")
 
 selected_set = set(map(str, selected_perts))
 
-# ============================================================
-# CELL FILES: low-memory raw-CSR slab reader
-#   - reads X's data/indices/indptr directly (never builds the full matrix)
-#   - one large contiguous read per SLAB -> sequential I/O, no thrash
-#   - keeps only selected perturbations (+ capped NTC controls)
-# ============================================================
+# Raw-CSR slab reader: reads data/indices/indptr directly, one contiguous read per slab, never building the full matrix.
 def resolve_symbol_col(var):
     """Return the var column holding gene symbols (explicit override, else first candidate present)."""
     if VAR_SYMBOL_COL and VAR_SYMBOL_COL in var.columns:
@@ -444,7 +424,6 @@ for g in reg_genes:
 
 below_floor_set = set()
 selected_set = set(passing)
-# ---------------------------------------------------------------------------
 
 # process donors one at a time; write each subset to a temp file to bound peak memory
 # PuroR and the obs columns are applied PER DONOR, before the temp write, so the merge
@@ -472,10 +451,10 @@ for name, path in PATHS.items():
     if below_floor_set:                                # only when flagging (not dropping)
         sub.obs["below_floor"] = sub.obs[PERT_COL].astype(str).isin(below_floor_set)
     if DROP_GENES:
-        _hit = sub.var_names.isin(DROP_GENES)
-        if _hit.any():
-            logger.info(f"  {donor}: DROP_GENES {DROP_GENES} removing {int(_hit.sum())} of {sub.n_vars}")
-            sub = sub[:, ~_hit].copy()
+        hit = sub.var_names.isin(DROP_GENES)
+        if hit.any():
+            logger.info(f"  {donor}: DROP_GENES {DROP_GENES} removing {int(hit.sum())} of {sub.n_vars}")
+            sub = sub[:, ~hit].copy()
     for c in sub.obs.select_dtypes("category"):
         sub.obs[c] = sub.obs[c].cat.remove_unused_categories()
     sub.write_h5ad(tf)

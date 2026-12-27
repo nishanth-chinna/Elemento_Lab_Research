@@ -2,14 +2,10 @@
 """Turn the CD4 LUAD TIL data into PIE context h5ads for ZERO-SHOT transfer.
 
 PIE carries context only through ctrl_means, so a new context needs nothing but a control
-pseudobulk profile on the model's gene axis. `pie prep controls_only=true` builds that, and
-every cell here is labelled as a control (NTC) because LUAD is observational -- there are no
-perturbations in it.
-
-Writes ONE h5ad whose obs.condition holds several LUAD contexts (cell states), so prep
-emits one ctrl_means row per state and inference can be asked for each.
-
-Raw counts come from layers/counts. Genes on the model axis but absent from the LUAD
+pseudobulk profile on the model's gene axis, which `pie prep controls_only=true` builds.
+Every cell here is labelled a control (NTC) because LUAD is observational. Writes ONE h5ad
+whose obs.condition holds several LUAD cell states, so prep emits one ctrl_means row per
+state. Raw counts come from layers/counts; genes on the model axis but absent from the LUAD
 reference become 0, which is what pseudobulk_h5ad does with them anyway.
 """
 from __future__ import annotations
@@ -68,10 +64,10 @@ def main() -> None:
     ap.add_argument("--overwrite", action="store_true")
     a = ap.parse_args()
 
-    import json as _json
+    import json
     state_map = STATE_MAPS[a.lineage]
     if a.state_map:
-        state_map = _json.loads(Path(a.state_map).read_text())
+        state_map = json.loads(Path(a.state_map).read_text())
         print(f"state map from {a.state_map}: {len(state_map)} cell types")
     if a.luad is None:
         a.luad = str(LUAD_FILES[a.lineage])

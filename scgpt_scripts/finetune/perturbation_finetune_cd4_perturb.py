@@ -6,14 +6,9 @@ import os
 import sys
 
 def lr_to_tag(value):
-    """
-    Canonical compact directory tag for a learning rate.
+    """Canonical compact directory tag for a learning rate.
 
-    Python's float repr writes 1e-05 and 0.0001; the runs are named 1e-5 and 1e-4. Deriving
-    the tag from the parsed float rather than echoing the string as typed means --lr 1e-5,
-    1e-05 and 0.00001 all land in ONE directory instead of three, so a re-run with the value
-    typed differently overwrites its predecessor rather than silently forking the grid.
-    """
+    Derived from the parsed float, so --lr 1e-5, 1e-05 and 0.00001 all land in ONE directory."""
     mantissa, exponent = f"{float(value):e}".split("e")
     mantissa = mantissa.rstrip("0").rstrip(".")
     return f"{mantissa}e{int(exponent)}"
@@ -50,7 +45,7 @@ ap.add_argument("--loss-weight-genes", default="none",
                      "flag existed. 'de' upweights the union of top_non_dropout_de_20 "
                      "across perturbations (1377 of 5177 genes); 'signature' upweights the "
                      "41 panel genes the downstream ranking is built from. The unweighted "
-                     "loss averages over 5177 genes, so the panel is 0.8% of the objective "
+                     "loss averages over 5177 genes, so the panel is 0.8%% of the objective "
                      "and the model has little reason to fit perturbation effects there.")
 ap.add_argument("--loss-weight", type=float, default=1.0,
                 help="multiplier applied to the genes chosen by --loss-weight-genes. "
@@ -237,12 +232,12 @@ if args.run_tag:
     run_suffix = f"_{args.run_tag}"
 
 # Group dir must match the analysis globs: results/cd4_perturb/scgpt/{v1,v2,v3,seeds,scgenept}/
-_grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (args.data_tag.strip() or "v1"))
-_res = f"../../../results/cd4_perturb/scgpt/{_grp}"
+grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (args.data_tag.strip() or "v1"))
+res = f"../../../results/cd4_perturb/scgpt/{grp}"
 if using_scGenePT:
-    save_dir = Path(os.getcwd()) / f"{_res}/{data_name}_scgenept_perturbation_results_{lr_tag}{run_suffix}"
+    save_dir = Path(os.getcwd()) / f"{res}/{data_name}_scgenept_perturbation_results_{lr_tag}{run_suffix}"
 else:
-    save_dir = Path(os.getcwd()) / f"{_res}/{data_name}_perturbation_results_{lr_tag}{run_suffix}"
+    save_dir = Path(os.getcwd()) / f"{res}/{data_name}_perturbation_results_{lr_tag}{run_suffix}"
 save_dir.mkdir(parents=True, exist_ok=True)
 model_save_dir = save_dir / "models"
 model_save_dir.mkdir(parents=True, exist_ok=True)
@@ -495,10 +490,9 @@ else:
     )
 
 def reconcile_qkv_naming(pretrained_dict, model_dict):
-    """
-    scGPT_human stores attention QKV as 'Wqkv.*'; standard nn.MultiheadAttention
-    uses 'in_proj_*'. Without reconciling, every layer's query/key/value input
-    projection silently fails the key match and does NOT load."""
+    """Map scGPT_human's 'Wqkv.*' attention keys onto nn.MultiheadAttention's 'in_proj_*'.
+
+    Without this every layer's QKV projection silently fails the key match and does NOT load."""
     model_has_wqkv = any("Wqkv" in k for k in model_dict)
     ckpt_has_wqkv = any("Wqkv" in k for k in pretrained_dict)
     if ckpt_has_wqkv and not model_has_wqkv:
@@ -558,14 +552,9 @@ logger.info(f"Model params loaded from {model_file}")
 criterion = masked_mse_loss
 
 def weighted_mse_loss(input, target, mask, gene_weights=None):
-    """Masked MSE with optional per-gene weights.
+    """Masked MSE with optional per-gene weights broadcast across cells.
 
-    `gene_weights` is a 1-D tensor over the genes present in this batch, broadcast across
-    cells. With it None this is exactly masked_mse_loss: sum of squared error over the
-    masked positions divided by their count. With weights it is the same quantity with
-    each gene's contribution scaled, so a gene weighted 10x moves the gradient 10x as
-    much per unit of error.
-    """
+    With gene_weights None this is exactly masked_mse_loss."""
     m = mask.float()
     if gene_weights is not None:
         m = m * gene_weights
@@ -638,15 +627,6 @@ def train(model: nn.Module, train_loader: torch.utils.data.DataLoader) -> None:
                        if loss_gene_weights is not None else None)
             loss = loss_mse = weighted_mse_loss(
                 output_values, target_values, masked_positions, batch_w)
-            #loss = loss_mse = combined_loss(
-            #    output_values,
-            #    target_values,
-            #    masked_positions,
-            #    de_idx=all_de_idx,
-            #    de_weight=10.0,
-            #    down_weight=2.5,
-            #    alpha=0.3,
-            #)
 
         model.zero_grad()
         scaler.scale(loss).backward()
@@ -749,15 +729,6 @@ def evaluate(model: nn.Module, val_loader: torch.utils.data.DataLoader) -> float
                 masked_positions = torch.ones_like(
                     input_values, dtype=torch.bool, device=input_values.device
                 )
-                #loss = combined_loss(
-                    #output_values,
-                    #target_values,
-                    #masked_positions,
-                    #de_idx=all_de_idx,
-                    #de_weight=10.0,
-                    #down_weight=2.5,
-                    #alpha=0.3,
-                #)
                 batch_w = (loss_gene_weights[input_gene_ids].unsqueeze(0)
                            if loss_gene_weights is not None else None)
                 loss = weighted_mse_loss(
@@ -915,7 +886,6 @@ def testing(
     logger.info(f"Saved per-perturbation metrics for {len(merged_pert_res)} perturbations "
                 f"({sorted(set().union(*(set(v) for v in merged_pert_res.values())))})")
 
-# -----------------------------------------------------------------------------
 
 test_loader = pert_data.dataloader['test_loader']
 testing(test_loader, model, device, 'initial')
@@ -929,12 +899,12 @@ DELTA_EVAL_EVERY = int(os.environ.get("DELTA_EVAL_EVERY", "0"))
 delta_history = []
 
 
-def _delta_eval(model, loader, epoch):
+def delta_eval(model, loader, epoch):
     """pearson_delta / pearson_delta_de on the val split. Returns {} on failure --
     a broken diagnostic must never kill a training run."""
-    import logging as _logging
-    _lvl = logger.level
-    logger.setLevel(_logging.WARNING)          # eval_perturb logs per batch
+    import logging
+    lvl = logger.level
+    logger.setLevel(logging.WARNING)          # eval_perturb logs per batch
     try:
         res = eval_perturb(loader, model, device)
         # NOT compute_metrics: it returns only mse/pearson (+_de) and has no delta key at
@@ -948,11 +918,11 @@ def _delta_eval(model, loader, epoch):
                 out[k] = float(np.mean(v))
         return out
     except Exception as e:
-        logger.setLevel(_lvl)
+        logger.setLevel(lvl)
         logger.warning(f"delta eval failed at epoch {epoch}: {type(e).__name__}: {e}")
         return {}
     finally:
-        logger.setLevel(_lvl)
+        logger.setLevel(lvl)
 
 
 best_val_loss = float("inf")
@@ -985,15 +955,15 @@ for epoch in range(epoch_init, epochs + 1):
     )
     val_losses_history.append(val_loss)
     if DELTA_EVAL_EVERY and (epoch % DELTA_EVAL_EVERY == 0 or epoch == epochs):
-        _t0 = time.time()
-        _d = _delta_eval(model, valid_loader, epoch)
-        if not _d:
+        t0 = time.time()
+        d = delta_eval(model, valid_loader, epoch)
+        if not d:
             logger.warning(f"| epoch {epoch:3d} | DELTA EVAL RETURNED NOTHING |")
-        if _d:
-            delta_history.append({"epoch": epoch, **_d})
+        if d:
+            delta_history.append({"epoch": epoch, **d})
             logger.info(
-                f"| epoch {epoch:3d} | DELTA EVAL ({time.time()-_t0:4.0f}s) | "
-                + " | ".join(f"{k} {v:+.4f}" for k, v in _d.items()) + " |")
+                f"| epoch {epoch:3d} | DELTA EVAL ({time.time()-t0:4.0f}s) | "
+                + " | ".join(f"{k} {v:+.4f}" for k, v in d.items()) + " |")
     elapsed = time.time() - epoch_start_time
     logger.info("-" * 89)
     logger.info(
@@ -1015,15 +985,15 @@ for epoch in range(epoch_init, epochs + 1):
 torch.save(best_model.state_dict(), model_save_dir / "best_model.pt")
 logger.info(f"Best model saved in {model_save_dir}")
 if delta_history:
-    import csv as _csv
-    _f = model_save_dir / "delta_eval_history.csv"
-    with open(_f, "w", newline="") as _fh:
-        _w = _csv.DictWriter(_fh, fieldnames=list(delta_history[0]))
-        _w.writeheader(); _w.writerows(delta_history)
-    logger.info(f"delta eval history -> {_f}")
-    _best = max(delta_history, key=lambda r: r.get("pearson_delta_de", float("-inf")))
-    logger.info(f"best pearson_delta_de {_best.get('pearson_delta_de'):.4f} "
-                f"at epoch {_best['epoch']} (checkpoint selection still uses val_loss)")
+    import csv
+    hist_path = model_save_dir / "delta_eval_history.csv"
+    with open(hist_path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(delta_history[0]))
+        w.writeheader(); w.writerows(delta_history)
+    logger.info(f"delta eval history -> {hist_path}")
+    best = max(delta_history, key=lambda r: r.get("pearson_delta_de", float("-inf")))
+    logger.info(f"best pearson_delta_de {best.get('pearson_delta_de'):.4f} "
+                f"at epoch {best['epoch']} (checkpoint selection still uses val_loss)")
 # Add this right after training loop completes, before inference
 logger.info(f"Training completed at: {time.strftime('%Y-%m-%d %H:%M:%S')}")
 logger.info(f"Best val loss achieved: {best_val_loss:.4f}")

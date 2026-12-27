@@ -22,15 +22,15 @@ PUB39 = [
 DROP = ("ZZEF1",)
 
 # Read from preprocess_cd4_perturb.py so the panels cannot drift from the gene space.
-_PREP = Path("" + os.environ.get("PROJECT_ROOT", ".") + "/scripts/cd4_perturb_scripts/"
+PREP = Path("" + os.environ.get("PROJECT_ROOT", ".") + "/scripts/cd4_perturb_scripts/"
              "data_prep/preprocess_cd4_perturb.py")
 
 
-def _readout(name):
-    import re as _re
-    m = _re.search(rf"^{name}\s*=\s*(\[.*?\])", _PREP.read_text(), _re.S | _re.M)
+def readout(name):
+    import re
+    m = re.search(rf"^{name}\s*=\s*(\[.*?\])", PREP.read_text(), re.S | re.M)
     if not m:
-        raise SystemExit(f"FATAL: {name} not found in {_PREP}")
+        raise SystemExit(f"FATAL: {name} not found in {PREP}")
     return eval(m.group(1))
 
 
@@ -41,10 +41,10 @@ def panel_genes(which, panel_file=None):
     if panel_file:
         return [l.strip() for l in Path(panel_file).read_text().split() if l.strip()]
     if which == "pub39":
-        return _readout("PUB39_READOUT")
+        return readout("PUB39_READOUT")
     if which == "protected40":
         # the full protected readout set: PUB39_READOUT + REG8_READOUT, deduped
-        return list(dict.fromkeys(_readout("PUB39_READOUT") + _readout("REG8_READOUT")))
+        return list(dict.fromkeys(readout("PUB39_READOUT") + readout("REG8_READOUT")))
     f = PANEL_DIR / f"{which}_genes.txt"
     if f.exists():
         return [l.strip() for l in f.read_text().split() if l.strip()]

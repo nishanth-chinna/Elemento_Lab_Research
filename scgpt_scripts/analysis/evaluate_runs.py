@@ -1,70 +1,14 @@
+"""Evaluate cd4_perturb fine-tuning runs and their downstream LUAD signature rankings.
+
+Read-only: a preflight plus six analyses over an existing results tree. The preflight exists
+because the signature panels live in three places no import connects (preprocess, predict,
+SIGS below) and drift fails SILENTLY: a dropped panel gene is skipped at scoring time and the
+run still writes a full set of CSVs. Delta metrics reach run.log but never
+*_test_metrics.json, and run.log is APPENDED across restarts, so anchor on the logged
+compute_metrics dict matching final_test_metrics.json.
+
+    python evaluate_runs.py [--shortlist-runs rest_1e-05 ...] [--compare-axes A B]
 """
-Evaluate cd4_perturb fine-tuning runs and their downstream LUAD signature rankings.
-
-A preflight plus six analyses, all read-only.
-
-  0. SCRIPT PREFLIGHT
-     The signature panels exist in three places that no import connects: preprocess (decides
-     which genes survive HVG selection), predict (decides what is scored) and SIGS below
-     (recomputes the scores here). Nothing fails loudly when they drift -- a panel gene that
-     preprocess forgets to retain is simply skipped at scoring time, and the run still
-     produces a full set of CSVs. This parses the pipeline scripts and refuses to trust the
-     downstream numbers when the panels, the candidate list or SIGS disagree.
-
-Six analyses over an existing results tree:
-
-  1. LOG CURRENCY + DELTA METRICS
-     `pearson_delta`, `pearson_delta_de`, `pearson_delta_top20_de_non_dropout` are computed
-     by deeper_analysis()/non_dropout_analysis() in the finetune scripts but are only written
-     to run.log -- never to *_test_metrics.json. run.log is APPENDED across job restarts, so
-     this anchors on the logged compute_metrics dict whose pearson_de matches
-     final_test_metrics.json and reads the block that follows it, then verifies that block is
-     also the last one in the file.
-
-  2. RANKING QUALITY SCORECARD
-     Recomputes the mem/eff-minus-exhaustion net z-score from the per-gene CSVs, with and
-     without leave-one-out signature scoring (excluding the perturbed gene from its own
-     signature mean), and scores each run on circularity, known-biology direction and
-     cross-run reproducibility.
-
-  3. DIRECTION-OF-CHANGE ACCURACY
-     Counts correct vs incorrect predicted direction for known positive/negative regulators.
-
-  4. SHORTLIST
-     Consensus ranking across chosen runs with an empirical p-value against the `external`
-     (never-perturbed) genes. NOTE: that null has only ~250 members, so BH-FDR across ~500
-     perturbations cannot reach significance. Replace with an expression-matched random
-     gene-set null before treating the output as a discovery list.
-
-     Do NOT screen candidates on n_external_better. The `external` split is not a null: it
-     is whatever the screen did not target, so a genuinely novel driver sits in it by
-     construction. In v1 its top entries included IGSF11 (VSIG3, the VISTA ligand) and
-     SERPINB9 (granzyme B inhibitor) next to PTH2R and ROPN1L. Filter on pct_sd_allruns
-     instead -- stability penalises noise without penalising novelty.
-
-  5. WHICH RUNS GET EACH GENE RIGHT
-     A gene x run matrix of OK/X against the expected knockout direction, plus a per-gene
-     scGPT-vs-scGenePT comparison and the same broken down by functional gene class.
-     Expected directions come from EXPECTED_DIRECTION, the single source of truth below.
-
-  6. AXIS COMPARISON
-     Analyses 2-5 all run on ONE contrast (--axis). The prediction script computes and plots
-     four, but nothing downstream ever read the others. This compares two head to head:
-     ranking agreement per run, direction accuracy on each, and how many genes each axis can
-     actually score -- FOXP3 is AMB on the exhaustion axis but defensible on the Treg one,
-     via AXIS_OVERRIDES.
-
-Usage:
-    python evaluate_runs.py                      # all non-scGenePT cd4_perturb runs
-    python evaluate_runs.py --pattern 'cd4_perturb/scgpt/scgenept/cd4_perturb_*'
-    python evaluate_runs.py --shortlist-runs rest_1e-05 rest_5e-06
-    python evaluate_runs.py --axis mem_eff_minus_treg
-    python evaluate_runs.py --compare-axes mem_eff_minus_exhaust naive_cm_minus_exhaust
-
-Pretrained baselines appear as runs with lr "pretrained", so they sort and group alongside
-the fine-tuned ones in every analysis without special handling.
-"""
-import os
 import argparse, ast, glob, json, os, pickle
 import numpy as np
 import pandas as pd
@@ -89,13 +33,7 @@ SIGS = {
 }
 SIG_ALL = set().union(*SIGS.values())
 
-# Single source of truth for what a knockout is expected to do on the
-# mem/eff-minus-exhaustion axis.  gene -> (direction, class, confidence)
-#   FAV  KO should move toward memory/effector      -> correct if percentile < 50
-#   UNF  KO should move toward exhaustion / loss    -> correct if percentile > 50
-#   AMB  no defensible single direction on this axis -> reported, never scored
-# Class is the functional grouping; it is what exposed the scGPT-vs-scGenePT crossover
-# (scGenePT better on exhaustion-associated genes, scGPT better on required-for-function).
+# gene -> (direction, class, confidence). FAV/UNF are scored; AMB is reported only.
 EXPECTED_DIRECTION = {
     # --- surface checkpoints / exhaustion receptors -- KO favourable ---
     "PDCD1":  ("FAV", "checkpoint", "high"),   "CTLA4": ("FAV", "checkpoint", "high"),
@@ -383,13 +321,9 @@ def per_gene(detail):
 
 # ---------------------------------------------------------------- 5. per-gene, per-run
 def gene_run_matrix(mats, axis="mem_eff_minus_exhaust"):
-    """
-    Which specific runs get each gene's direction right.
+    """Which specific runs get each gene's direction right.
 
-    One row per gene, one column per run, "OK" / "X" / "" (gene absent from that run's
-    perturbation set). AMB genes are reported with their percentile but never scored, since
-    they have no defensible expected direction on this axis.
-    """
+    One row per gene, one column per run ("OK"/"X"/""); AMB genes are reported, never scored."""
     pcts = {run: net_scores(M, True)[axis].rank(ascending=False, pct=True) * 100
             for run, M in mats.items()}
     runs = sorted(pcts, key=lambda r: (parse_run(r)[0], parse_run(r)[1], parse_run(r)[2]))
@@ -512,17 +446,7 @@ def shortlist(mats, paths, runs, top_pct=10, min_axes=3, axis="mem_eff_minus_exh
         cand[f"pct_{ax}"] = res[ax]["pct"].reindex(cand.index).round(0)
     cand["n_axes_favourable"] = (cand[[c for c in cand.columns if c.startswith("pct_")]] < 50).sum(axis=1)
 
-    # Cross-run stability over EVERY run available, not just the consensus runs.
-    #
-    # This is the filter to lean on, not n_external_better. The `external` split is not a
-    # null: it is whatever the screen happened not to target, so a genuinely novel driver
-    # will sit in it by construction. Among the v1 top hits it contained IGSF11 (VSIG3, the
-    # VISTA ligand) and SERPINB9 (granzyme B inhibitor) next to PTH2R and ROPN1L. Screening
-    # on external-ness discards the first two to remove the last two.
-    #
-    # Stability separates them without any assumption about which genes are interesting: a
-    # real effect should rank consistently, noise should not. Every v1 external hit swung
-    # 25-36 percentile points across runs, SERPINB9 from 0.2 to 99.4.
+    # Stability across all runs, not n_external_better: `external` is not a null.
     all_pct = pd.DataFrame({r: net_scores(M, True)[axis].rank(ascending=False, pct=True) * 100
                             for r, M in mats.items()})
     common = cand.index.intersection(all_pct.index)
@@ -536,18 +460,9 @@ def shortlist(mats, paths, runs, top_pct=10, min_axes=3, axis="mem_eff_minus_exh
 
 
 def external_contamination(res, axis="mem_eff_minus_exhaust", tops=(20, 50, 100)):
-    """
-    How much of the top of the ranking is made of never-perturbed genes.
+    """How much of the top of the ranking is made of never-perturbed genes.
 
-    Descriptive only: no p-values, nothing to correct, and NOT a quality score. A high
-    external fraction has two possible causes that this function cannot separate -- the
-    model producing inflated predictions for genes it never saw perturbed, or real novel
-    drivers, which are un-perturbed by definition. In v1 the top 20 was 55% external against
-    a 48.5% background, and it contained both (IGSF11, SERPINB9 vs PTH2R, ROPN1L).
-
-    Use it to see how deep you have to go before the list stops looking like the background,
-    not to decide whether a particular gene is real. For that, read pct_sd_allruns.
-    """
+    Descriptive only, NOT a quality score: inflated predictions and real novel drivers look alike."""
     df = res[axis]
     background = (df.split == "external").mean() * 100
     rows = []
@@ -563,16 +478,9 @@ def external_contamination(res, axis="mem_eff_minus_exhaust", tops=(20, 50, 100)
 
 
 def axis_comparison(mats, axes=("mem_eff_minus_exhaust", "mem_eff_minus_treg")):
-    """
-    Do two contrasts rank the same genes, and does one recover known biology better?
+    """Do two contrasts rank the same genes, and does one recover known biology better?
 
-    Both axes are computed and plotted by the prediction script, but every other analysis
-    here reads only one of them. This compares them head to head:
-      - agreement: Spearman + top-20 overlap between the two rankings, per run
-      - biology:   direction accuracy on each, using that axis's expected-direction table
-      - coverage:  how many genes each axis can actually score (FOXP3 is AMB on the
-                   exhaustion axis but defensible on the Treg one)
-    """
+    Reports agreement (Spearman + top-20 overlap), direction accuracy per axis, and coverage."""
     a1, a2 = axes
     agree, acc = [], []
     for run, M in sorted(mats.items()):
@@ -632,13 +540,9 @@ SIG_VARNAME = {"cyto": "cytotoxicity_signature", "mem_eff": "mem_eff_signature",
 
 
 def gene_lists(path):
-    """
-    Every module-level assignment of a plain list of strings, by variable name.
+    """Every module-level assignment of a plain list of strings, by variable name.
 
-    Reads the source rather than importing it: these scripts parse command-line arguments
-    and load torch at import time. Only the first binding of a name is kept, so a later
-    conditional rebinding cannot mask the definition being checked.
-    """
+    Reads the source rather than importing: these scripts parse argv and load torch at import."""
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
     out = {}
@@ -656,13 +560,9 @@ def gene_lists(path):
 
 
 def preflight(dataset):
-    """
-    Check the gene lists agree across the pipeline scripts and with SIGS.
+    """Check the gene lists agree across the pipeline scripts and with SIGS.
 
-    Returns a list of problem strings, empty when everything lines up. Missing scripts are
-    reported and skipped: the CD8 predict script is still being ported, and a partial check
-    is worth more than none.
-    """
+    Returns problem strings, empty when all agree; missing scripts are reported and skipped."""
     scripts = SCRIPT_SETS.get(dataset)
     if scripts is None:
         return [f"no script set registered for dataset {dataset!r}"]

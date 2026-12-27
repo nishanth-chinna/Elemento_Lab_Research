@@ -1,22 +1,13 @@
 #!/usr/bin/env python
 """Does PIE transfer to LUAD, and does it find exhaustion signal there?
 
-LUAD is observational: no perturbations, so no ground-truth response to score against.
-What CAN be tested, in the order that matters:
-
-  1. CONTEXT SENSITIVITY -- the scGPT failure mode. If predictions in LUAD are the in-vitro
-     predictions plus a shared constant, the model is ignoring the new context and nothing
-     downstream means anything. Reports the shared-constant fraction of the LUAD delta,
-     per-perturbation correlation with the in-vitro prediction, and whether the LUAD
-     contexts differ from each other.
-  2. SELF-KNOCKDOWN -- for a knockdown of gene X the model should predict X going DOWN. A
-     cheap correctness check that needs no labels; failure here invalidates the ranking.
-  3. EXHAUSTION AXIS -- built from the LUAD data itself (Exh+Pre-exh vs Naive differential),
-     then each perturbation's predicted shift along it. Ranked, with a shuffled-gene-weight
-     null and a check that the ranking differs between LUAD contexts.
-
-Only (1) and (2) are falsifiable without perturbation labels in LUAD. (3) produces a
-candidate list whose value depends entirely on (1) and (2) passing.
+LUAD is observational -- no perturbations, so no ground truth to score against. Three tests,
+in the order that matters: (1) CONTEXT SENSITIVITY, the scGPT failure mode, reporting the
+shared-constant fraction of the LUAD delta and its correlation with the in-vitro prediction;
+(2) SELF-KNOCKDOWN, that a knockdown of X predicts X going down, which needs no labels;
+(3) EXHAUSTION AXIS, built from the LUAD data itself (Exh+Pre-exh vs Naive), with a
+shuffled-weight null. Only (1) and (2) are falsifiable here -- (3) is a candidate list whose
+value depends entirely on the first two passing.
 """
 from __future__ import annotations
 import os

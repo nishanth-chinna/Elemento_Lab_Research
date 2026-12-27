@@ -50,8 +50,8 @@ def main():
     # lexsort is stable, so cells keep their relative order inside a group
     order = np.lexsort((pert, ct, bt))
     after = runs(bt[order], ct[order], pert[order])
-    _k = "(batch,cell_type,pert)" if a.batch_col else "(cell_type,pert)"
-    print(f"  {adata.n_obs:,} cells, {n_groups:,} {_k} groups", flush=True)
+    k = "(batch,cell_type,pert)" if a.batch_col else "(cell_type,pert)"
+    print(f"  {adata.n_obs:,} cells, {n_groups:,} {k} groups", flush=True)
     print(f"  contiguous runs: {before:,} before -> {after:,} after "
           f"(target {n_groups:,}; {before / n_groups:.1f} random seeks per group before)",
           flush=True)

@@ -1,46 +1,15 @@
-"""Build a stratified train/val/test split for a tagged CD4 screen dataset, and write it in the
-format GEARS loads.
+"""Build a stratified train/val/test split for a tagged CD4 screen dataset, in GEARS format.
 
-Why not GEARS' own simulation split: it draws perturbations at random, so the small
-signature arms get whatever test representation chance gives them -- treg (4 genes) usually
-0 or 1, mem_eff (9) about 2 -- and the 13 negative-regulator genes inside the exhaustion arm
-land on both sides of the split, making held-out performance partly predictable from a
-pathway neighbour rather than learned.
+Test fraction is fixed PER ARM (exhaustion 1/2, signatures 1/3, background 1/4) and stratified
+by DE effect tier, so small arms get guaranteed representation. Arms go into test_subgroup
+because a pooled metric is dominated by TCR: ~2000 DE genes against ~27 for exhaustion.
+Exhaustion subgroups are stratified for coverage, NOT as a leakage control, so
+`--holdout-subgroup` defaults to none. The split straddles the real TCR cluster -- report
+arm_tcr as a sanity check, never as generalisation evidence. Run after preprocessing (pass
+perturb_processed.h5ad) so dropped targets are excluded.
 
-This generator instead:
-  * allocates a fixed test fraction PER ARM (exhaustion 1/2, other signatures 1/3,
-    background 1/4), so every arm has guaranteed representation
-  * stratifies within each arm by DE effect tier, so a test set is not accidentally all
-    low-effect perturbations
-  * stratifies the exhaustion arm by functional subgroup -- for even coverage only, NOT as a
-    leakage control: measured 2026-11-06, pairwise correlation of genome-wide log-FC profiles
-    is +0.048 for the 12 neg_regulators and +0.057 for the 4 "chromatin" genes, against a
-    random-perturbation baseline of +0.039. They are not clusters. The one real cluster is
-    the TCR signalosome at +0.544 (LAT/ZAP70/PLCG1/VAV1/CD247/BCL10/LCK/MALT1/CD28), which
-    the method detects easily -- so the measure is sensitive and those two simply are not
-    pathways in any predictive sense. An earlier version held the chromatin subgroup out
-    whole as a "novel mechanism" test; that was unfounded (BRD9 is ncBAF, EZH2 is PRC2,
-    MED12 is Mediator, TET2 is a DNA demethylase, with effects spanning 58-4142 DE genes),
-    so --holdout-subgroup now defaults to none.
-  * NOTE on the TCR arm: because the signalosome IS a real cluster and the split straddles it
-    (LAT/LCK/PLCG1/BCL10/CD28 in train, CD247/VAV1/MALT1 in test), held-out TCR performance
-    is inflated by train-set relatives. Report arm_tcr as a SANITY CHECK ("does the model
-    notice a catastrophic perturbation"), never as generalisation evidence.
-  * writes per-arm entries into test_subgroup, which the finetune script already iterates
-    over -- so pearson_delta_de is reported per arm with no code change. This matters because
-    TCR knockouts average ~2000 DE genes against ~27 for exhaustion, so any pooled metric is
-    dominated by the TCR arm and says nothing about exhaustion.
-
-Run AFTER preprocessing where possible: pass the GEARS perturb_processed.h5ad so the split
-only contains perturbations that actually survived. Passing the pre-preprocessing
-*_selected_perts_v2.h5ad is allowed for planning but the split is then provisional, because
-filter_genes(min_cells=3) can still drop a target gene.
-
-Usage:
   python make_split_stratified.py --adata <path.h5ad> --condition stim8hr [--out-dir DIR]
-  python make_split_stratified.py ... --test-frac-exhaustion 0.5 --holdout-subgroup chromatin
 """
-import os
 import argparse, os, pickle, sys
 from pathlib import Path
 import numpy as np
@@ -122,17 +91,12 @@ cond_tag = a.condition[0].upper() + a.condition[1:]
 d = d[d["culture_condition"].astype(str) == cond_tag]
 tier = d.set_index(d["target_contrast_gene_name"].astype(str))["n_total_genes_category"].astype(str)
 g["tier_coarse"] = [tier.get(i, "unknown") for i in g.index]
-# GEARS' n_total_genes_category has only three levels and its top bucket is ">10 DE genes",
-# which puts LAT (5536 DE genes) and CARD11 (407) in the same stratum. Across this screen the
-# median knockout changes 3 genes and the 99th percentile is ~2000, so ">10" spans almost the
-# entire dynamic range. The TCR arm in particular is bimodal -- 9 genes at 1500-5500 (the
-# proximal signalosome, which abolishes activation) and 5 at 1-358 -- so a coarse draw can put
-# every test gene at the catastrophic end. Stratify on log-binned DE counts instead.
-_nde = d.set_index(d["target_contrast_gene_name"].astype(str))["n_total_de_genes"].astype(float)
-g["n_de"] = [float(_nde.get(i, np.nan)) for i in g.index]
-_bins = [-0.5, 1.5, 10, 100, 1000, np.inf]
-_labs = ["de_1", "de_2-10", "de_11-100", "de_101-1000", "de_1000+"]
-g["tier"] = pd.cut(g["n_de"].fillna(-1), bins=_bins, labels=_labs).astype(str)
+# Stratify on log-binned DE counts: GEARS' 3 levels put LAT (5,536 DE genes) and CARD11 (407) in one bucket.
+nde = d.set_index(d["target_contrast_gene_name"].astype(str))["n_total_de_genes"].astype(float)
+g["n_de"] = [float(nde.get(i, np.nan)) for i in g.index]
+bins = [-0.5, 1.5, 10, 100, 1000, np.inf]
+labs = ["de_1", "de_2-10", "de_11-100", "de_101-1000", "de_1000+"]
+g["tier"] = pd.cut(g["n_de"].fillna(-1), bins=bins, labels=labs).astype(str)
 g.loc[g["n_de"].isna(), "tier"] = "unknown"
 g["subgroup"] = [PRI.get(i, ("none", "-"))[1] if s == "exhaustion" else "-"
                  for i, s in zip(g.index, g["sig"])]
@@ -140,15 +104,9 @@ print(f"perturbations: {len(g)}")
 
 # ---- allocation ------------------------------------------------------------------------
 def take(pool, frac):
-    """PROPORTIONAL stratified draw: each (subgroup, tier) stratum contributes frac of its
-    own members, so the draw preserves the pool's tier composition.
+    """PROPORTIONAL stratified draw: each (subgroup, tier) stratum contributes frac of its members.
 
-    An earlier version round-robined across strata, which equalises COUNTS per stratum and
-    therefore over-samples small ones: with background tiers of 114/98/25 and a budget of
-    59, it took ~20 from each and sent 80% of the 1-DE-gene perturbations to test against
-    18% of the high-effect ones. That stacks the test set with the weakest perturbations and
-    depresses every metric computed on it.
-    """
+    Round-robin instead equalises counts per stratum, stacking test with the weakest tiers."""
     pool = list(pool)
     if not pool or frac <= 0:
         return []

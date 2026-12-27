@@ -9,11 +9,8 @@
 #
 # Create envs/pie_conda and install Arc Institute's PIE (arc-pie).
 #
-# PIE is the comparison arm for generalising to BOTH unseen perturbations and unseen
-# cellular contexts -- the two capabilities scGPT and STATE each lack one of. It encodes a
-# perturbation through curated knowledge sources rather than a learned slot, which is the
-# mechanism our own feature tests pointed at after scGPT token embeddings (z=-0.68) and
-# control co-expression (z=+1.04) both failed the precondition.
+# The comparison arm for unseen perturbations AND unseen contexts: PIE encodes a
+# perturbation through curated knowledge sources rather than a learned slot.
 #
 # Python 3.12 is REQUIRED by arc-pie. Installed into a NEW env so that scgpt_conda,
 # state_conda and pertpy_env are untouched -- no existing environment is modified.

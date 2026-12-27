@@ -16,34 +16,17 @@
 #                accepts the architecture in this slot instead of needing a placeholder.
 #     scgenept   pass the literal word "scgenept" to use scGenePT instead of scGPT
 #
-#   RUN_TAG=<tag> in the environment suffixes the run directory, so a config can be
-#   re-trained and re-scored without replacing what is already there. Pass the SAME tag to
-#   both stages: predict reads the model from the tagged directory and writes results back
-#   into it, so an untagged predict would score the original weights.
+#   RUN_TAG=<tag> suffixes the run directory. Pass the SAME tag to both stages -- an
+#   untagged predict scores the original weights instead of the tagged run.
 #     sbatch --export=ALL,RUN_TAG=repro submit_job_cd4_perturb.sh finetune stim8hr 5e-6
-#     sbatch --export=ALL,RUN_TAG=repro submit_job_cd4_perturb.sh predict  stim8hr 5e-6
 #
 #   sbatch submit_job_cd4_perturb.sh preprocess rest
 #   sbatch submit_job_cd4_perturb.sh finetune   rest 1e-5
 #   sbatch submit_job_cd4_perturb.sh predict    rest 1e-5 scgenept
 #
-# predict-pretrained scores the un-fine-tuned base model. It is the control for whether
-# fine-tuning improves the DOWNSTREAM ranking, not just the held-out metric. lr is ignored,
-# so there is one such run per condition per architecture (6 total, not 30):
-#   sbatch submit_job_cd4_perturb.sh predict-pretrained rest
-#   sbatch submit_job_cd4_perturb.sh predict-pretrained rest scgenept
-#
-# Submit the whole grid (30 runs):
-#   for c in rest stim8hr stim48hr; do
-#     for lr in 1e-6 5e-6 1e-5 5e-5 1e-4; do
-#       for a in "" scgenept; do
-#         sbatch -J "ft-$c-$lr${a:+-sg}" submit_job_cd4_perturb.sh finetune $c $lr $a
-#       done
-#     done
-#   done
-#
-# -J is set per submission above so squeue is readable; SBATCH directives cannot read the
-# script's own arguments, so it has to be passed to sbatch rather than set in here.
+# predict-pretrained scores the un-fine-tuned base model as the control for the DOWNSTREAM
+# ranking; lr is ignored, so there is one run per condition per architecture (6, not 30).
+# For the full grid use submit_grid.sh, which sets -J per submission so squeue is readable.
 
 set -euo pipefail
 
@@ -52,18 +35,14 @@ CONDITION=${2:?condition required: rest | stim8hr | stim48hr}
 LR=${3:-1e-5}
 ARCH=${4:-}
 
-# predict-pretrained has no learning rate, so accept the architecture in the third slot and
-# skip the placeholder. Both spellings work:
-#   predict-pretrained rest scgenept
-#   predict-pretrained rest - scgenept
+# predict-pretrained takes no lr, so the architecture may sit in the third slot.
 if [ "$STAGE" = "predict-pretrained" ] && [ "$LR" = "scgenept" ]; then
   ARCH="scgenept"
   LR=""
 fi
 
-# For the stages that DO take a learning rate, "scgenept" in that slot means the lr was
-# forgotten. Catch it here rather than letting argparse reject it after SLURM has already
-# allocated a GPU and loaded the environment.
+# "scgenept" in the lr slot means the lr was forgotten. Caught here rather than by argparse
+# after SLURM has already allocated a GPU.
 case "$STAGE" in
   finetune|predict)
     if [ "$LR" = "scgenept" ]; then
@@ -83,14 +62,9 @@ case "$CONDITION" in
   *) echo "ERROR: unknown condition '$CONDITION'" >&2; exit 2 ;;
 esac
 
-# RUN_TAG comes from the environment rather than a positional, so it does not disturb the
-# lr/arch slot shuffling above. Every stage but preprocess reads it.
-# DATA_TAG selects which FILTERED dataset to fine-tune on. Empty (default) reproduces v1
-# exactly. DATA_TAG=v2 uses data/cd4_perturb_data/cd4_perturb_<cond>_v2 (311 perturbations
-# including the curated signature arm) and writes to its own results directory, so no v1
-# run is touched. Why it matters: in v1 only 6 of the 58 expected-direction candidates are
-# in the dataset at all (2 train, 4 test); the other 52 are absent, so the candidate rho is
-# literature agreement for genes that were never measured. v2 raises that to ~31.
+# RUN_TAG and DATA_TAG come from the environment so they do not disturb the lr/arch slots.
+# DATA_TAG selects which FILTERED dataset to use: empty reproduces v1, DATA_TAG=v2 uses
+# cd4_perturb_<cond>_v2 and writes to its own results dir, so no v1 run is touched.
 DATA_TAG=${DATA_TAG:-}
 DATA_TAG_FLAG=""
 if [ -n "$DATA_TAG" ]; then
@@ -118,10 +92,8 @@ if [ -n "$SEED" ]; then
   SEED_FLAG="--seed $SEED"
 fi
 
-# DELTA_EVAL_EVERY=N logs pearson_delta / pearson_delta_de on the val split every N
-# epochs. val_loss is masked MSE over all genes and collapses to the basal-reconstruction
-# solution within ~20 batches, so it is flat and uninformative about perturbation
-# prediction; this is the curve worth reading. 0 = off. Costs one extra no-grad val pass.
+# DELTA_EVAL_EVERY=N logs pearson_delta / pearson_delta_de on val every N epochs; 0 = off.
+# Read this curve, not val_loss, which is flat and uninformative. Costs one no-grad pass.
 export DELTA_EVAL_EVERY=${DELTA_EVAL_EVERY:-0}
 
 # EPOCHS raises the finetune ceiling. Only finetune reads it.
@@ -169,10 +141,8 @@ echo " started    : $(date)"
 echo "=================================================="
 
 module load anaconda3
-# ~/.bashrc line 18 invokes an alias as a command. Aliases are not expanded in a
-# non-interactive shell, so it returns 127. Harmless in itself, and it has always printed
-# that warning, but `set -e` promotes it to a fatal error and the job dies before doing any
-# work. Suspend errexit across the source only; it is needed just to put conda on PATH.
+# ~/.bashrc invokes an alias, which returns 127 in a non-interactive shell and `set -e`
+# then makes fatal. Suspend errexit across the source only; it just puts conda on PATH.
 set +e
 source ~/.bashrc
 set -e

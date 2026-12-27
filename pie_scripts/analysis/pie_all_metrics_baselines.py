@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
 """All SIX of PIE's native metrics, for PIE and three baselines, via pie's own score().
 
-Rather than reimplement the metrics, each baseline is packaged as a `ScoringInputs` with
-its own (p_de, lfc_pred, delta_p_pred) and passed through `pie.metrics.score`, so every
-number comes from exactly the code that produced PIE's reported values.
-
-  mean       per-context average training response: DE frequency -> p_de,
-             mean LFC -> lfc_pred, mean delta_p -> delta_p_pred
-  no_change  zeros everywhere (predict the control: no perturbation effect)
-  linear     three ridges (DE indicator, LFC, delta_p) from the perturbed gene's loadings
-             on the top PCs of the training delta_p matrix
-
-delta_p is pseudobulk(ctx,pert) - control_mean(ctx) in log1p-CP10k space
-(pie/prep/labels.py), i.e. the SAME quantity as GEARS' delta -- not a probability.
+Each baseline is packaged as a `ScoringInputs` with its own (p_de, lfc_pred, delta_p_pred)
+and passed through `pie.metrics.score`, so every number comes from exactly the code that
+produced PIE's reported values. `mean` is the per-context average training response,
+`no_change` is zeros (predict the control), `linear` is three ridges from the perturbed
+gene's loadings on the top PCs of the training delta_p matrix. delta_p is
+pseudobulk(ctx,pert) - control_mean(ctx) in log1p-CP10k space (pie/prep/labels.py), i.e. the
+SAME quantity as GEARS' delta -- not a probability.
 """
 from __future__ import annotations
 import os
@@ -24,7 +19,7 @@ ROOT = Path(os.environ.get("PROJECT_ROOT", "."))
 OUT = ROOT / "results/cd4_perturb/analysis/comparison"
 
 
-class _Ridge:
+class Ridge:
     def __init__(self, alpha=1.0): self.alpha = alpha
     def fit(self, X, Y):
         X = np.asarray(X, np.float64); Y = np.asarray(Y, np.float64)
@@ -106,9 +101,9 @@ def main() -> None:
         srt = np.argsort(ri); ri_s = ri[srt]; Xs = Xs[srt]
         t = tst_m[ri_s].astype(bool); l = np.asarray(lfc_m[ri_s], np.float64)
         de = (np.asarray(fdr_m[ri_s], np.float32) < a.fdr) & t & ~np.isnan(l)
-        LIN[c] = (_Ridge().fit(Xs, de.astype(np.float64)),
-                  _Ridge().fit(Xs, np.where(de, np.nan_to_num(l), 0.0)),
-                  _Ridge().fit(Xs, np.asarray(dp_m[ri_s], np.float64)), mu, sd)
+        LIN[c] = (Ridge().fit(Xs, de.astype(np.float64)),
+                  Ridge().fit(Xs, np.where(de, np.nan_to_num(l), 0.0)),
+                  Ridge().fit(Xs, np.asarray(dp_m[ri_s], np.float64)), mu, sd)
         print(f"  linear [{ctxn[c]}] fitted on {len(gl)} train perturbations")
 
     # ---- held-out rows ----
@@ -134,14 +129,14 @@ def main() -> None:
         "no_change": (np.zeros((rows.size, G), np.float32),) * 3,
     }
     if LIN:
-        def _lin(j, c, i):
+        def lin(j, c, i):
             g = pertn[int(pi[rows[i]])]
             if c not in LIN or g not in gi_name: return np.zeros(G)
             rg, mu, sd = LIN[c][j], LIN[c][3], LIN[c][4]
             return rg.predict(((GF[gi_name[g]] - mu) / sd)[None])[0]
-        preds["linear"] = (stack(lambda c, i: _lin(0, c, i)),
-                           stack(lambda c, i: _lin(1, c, i)),
-                           stack(lambda c, i: _lin(2, c, i)))
+        preds["linear"] = (stack(lambda c, i: lin(0, c, i)),
+                           stack(lambda c, i: lin(1, c, i)),
+                           stack(lambda c, i: lin(2, c, i)))
 
     out = []
     for name, (p_de, lfc, dp) in preds.items():

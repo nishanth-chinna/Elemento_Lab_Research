@@ -12,9 +12,8 @@
 #
 #   sbatch submit_filter_arms.sh <rest|stim8hr|stim48hr>
 #
-# Writes data/cd4_perturb_data/<condition>_selected_perts_${OUT_TAG:-v2}.h5ad.
-# The v1 outputs (<condition>_selected_perts.h5ad) are NOT touched, so the existing
-# datasets and every trained model stay valid and comparable.
+# Writes data/cd4_perturb_data/<condition>_selected_perts_${OUT_TAG:-v2}.h5ad. The v1
+# outputs are NOT touched, so existing datasets and trained models stay comparable.
 #
 # Env overrides (all optional):
 #   OUT_TAG=v2            output filename suffix
@@ -24,8 +23,7 @@
 #   INCLUDE_PRIORITY=1    RE-ENABLE the curated priority arm (off by default)
 #   DRY_RUN=1             print the selection and exit before reading any cell file
 #
-# CPU only: the slab reader never builds a full matrix, but it streams ~600 GB of
-# assigned_guide files per condition, so this is I/O-bound rather than compute-bound.
+# CPU only and I/O-bound: no full matrix is built, but ~600 GB is streamed per condition.
 set -e
 COND="${1:?usage: sbatch submit_filter_arms.sh <rest|stim8hr|stim48hr>}"
 case "$COND" in rest|stim8hr|stim48hr) ;; *) echo "bad condition: $COND"; exit 2 ;; esac

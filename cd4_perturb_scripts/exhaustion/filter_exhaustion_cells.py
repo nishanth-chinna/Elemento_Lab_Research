@@ -1,30 +1,14 @@
 """Scan all 12 assigned_guide files and filter cells detecting >=k of the exhaustion panel.
 
-Loops D{1..4}_{Rest,Stim8hr,Stim48hr}.assigned_guide.h5ad -- 12 files, ~34M cells total.
-For each file it reports the full k distribution, the number of cells with k>=--min-k, and
-the number with all 6 detected, then optionally writes the filtered cells to h5ad.
+Loops D{1..4}_{Rest,Stim8hr,Stim48hr}.assigned_guide.h5ad, ~34M cells, streaming X in row
+blocks -- nothing is loaded whole, so expect disk-bound. Two measured caveats set the
+defaults: k IS LARGELY SEQUENCING DEPTH, so k=6 selects the deepest cells rather than the most
+exhausted (--min-k 4 is the practical maximum); and selecting on the sum induces
+ANTI-CORRELATION among the panel genes (Berkson's paradox), so never study co-regulation
+among these six in the output -- it inverts the truth.
 
-SCALE. Each file is ~2.8M cells x 18,130 genes with ~12.8 BILLION nonzeros; the CSR index
-array alone is ~103 GB. Nothing is loaded whole -- X is streamed in row blocks and panel
-hits are found with a boolean lookup table over gene indices, then counted per cell with a
-cumulative sum. Expect the run to be disk-bound, not CPU-bound.
-
-CAVEATS, both measured, both the reason the defaults are what they are:
-
-  1. k IS LARGELY SEQUENCING DEPTH. On D1_Stim48hr: median n_genes rises 2,988 -> 6,447 from
-     k=0 to k=6, Spearman(k, n_genes) = +0.364, and a k=6 cell carries 4.8x the counts of a
-     k=0 cell. k=6 selects the deepest ~0.1% of cells, not the most exhausted ones. --min-k 4
-     is the practical maximum; 6 is allowed but warns.
-
-  2. SELECTING ON THE SUM INDUCES ANTI-CORRELATION among the panel genes within the kept
-     cells (Berkson's paradox): mean pairwise co-expression goes +0.059 over all cells, to
-     -0.031 at k>=2, to -0.042 at k>=3. Never use the output to study co-regulation among
-     these six -- it manufactures the opposite of the truth.
-
-    python filter_exhaustion_cells.py --report
-    python filter_exhaustion_cells.py --min-k 4 --outdir data/cd4_perturb_data/exh_subset
+    python filter_exhaustion_cells.py [--report] [--min-k 4 --outdir <dir>]
 """
-import os
 import argparse, glob, os, sys, time
 import numpy as np
 import pandas as pd

@@ -99,7 +99,6 @@ numbered step; none of them is a stage you would run by default.
 |:---|:---|:---|
 | `state/submit_fewshot_toml.sh` | `data_prep/make_fewshot_toml.py` | `scgpt_conda` |
 | `state/submit_sort_donor.sh` | `data_prep/sort_state_h5ad.py --batch-col donor` | `state_conda` |
-| `state/submit_job_state_cd4_perturb.sh` | `data_prep/build_pert_features.py` | `state_conda` |
 | `snapshot_ckpts.sh` | — | `state_conda` |
 
 **`make_fewshot_toml.py` — replaces step 1.5 (the plain TOML).**
@@ -120,18 +119,6 @@ of the shared-split baseline runs use (`shared_perturb_mean`, `shared_celltypeme
 `shared_state`). With the default `random` strategy it is actively wrong: each
 `(cell_type, pert)` group splits once per donor and `use_consecutive_loading` rejects the
 file. Step 1.4 is the version to use.
-
-**`build_pert_features.py` — before step 2.1, and only to change how perturbations are
-represented.** STATE's default `pert_rep: onehot` makes each perturbation a learned lookup
-slot indexing a column of `pert_encoder.0.weight`, so a perturbation absent from every
-training batch never receives a gradient and its column stays at initialisation. Measured on
-the 2,400-step stim8hr run: column norms were 1.1309 ± 0.136 for the 205 train perturbations
-versus 0.9038 ± 0.015 (test) and 0.9011 ± 0.016 (val), sitting on the 0.9058 expected from an
-untouched `U(-1/√312)` init — Mann-Whitney train vs test p = 3e-40. So that model's
-`precision_at_N` of 0.000 on held-out perturbations is **structural, not undertraining**.
-A feature matrix replaces the lookup with something shared across perturbations. Kept because
-it diagnoses the limitation, but note the feature route lost to the mean-effect baseline on
-held-out perturbations.
 
 **`snapshot_ckpts.sh` — run alongside step 2.1.**
 `state/tx/utils/__init__.py` hardcodes `save_top_k=1`, so a run only ever keeps
@@ -155,7 +142,6 @@ Defaults are a 2-hour interval and a 50-hour ceiling.
 | `sort_state_h5ad.py` | sorts an h5ad so each `(cell_type, perturbation)` group is one contiguous run — `use_consecutive_loading` requires it, and without it training is I/O bound |
 | `add_xhvg_state.py` | adds `obsm["X_hvg"]`, matching how Arc trains |
 | `make_fewshot_toml.py` | writes a `[fewshot]` TOML holding a different perturbation set out of each context; produced the split PIE and STATE share |
-| `build_pert_features.py` | perturbation feature matrix, so STATE can represent perturbations unseen in training instead of a one-hot slot |
 
 **Do not split these.** `make_cellsplit_state_wide.py` and `sort_state_h5ad.py` both import
 from `build_state_wide.py`.

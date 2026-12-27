@@ -15,11 +15,11 @@ import pie.train as T
 from pie.cli import main
 
 
-def _csv_logger(cfg, run_dir, run_id=None):
+def csv_logger(cfg, run_dir, run_id=None):
     return CSVLogger(save_dir=str(run_dir), name="", version="csv", flush_logs_every_n_steps=50)
 
 
-T._make_logger = _csv_logger
+T._make_logger = csv_logger
 # run_train calls require_env("WANDB_ENTITY","WANDB_PROJECT") before the logger is built;
 # nothing reads these once _make_logger is replaced.
 os.environ.setdefault("WANDB_ENTITY", "unused-csvlogger")

@@ -41,8 +41,8 @@ def main():
     D = None
     if a.depmap:
         import json
-        from pathlib import Path as _P
-        S = _P("" + os.environ.get("PROJECT_ROOT", ".") + "/data/pie_data/sources/depmap_gene_effect")
+        from pathlib import Path as P
+        S = P("" + os.environ.get("PROJECT_ROOT", ".") + "/data/pie_data/sources/depmap_gene_effect")
         keys = json.loads((S / "meta.json").read_text())["keys"]
         E = np.load(S / "embeddings.npy", mmap_mode="r")
         D = pd.Series(np.asarray(E).mean(axis=1), index=keys)

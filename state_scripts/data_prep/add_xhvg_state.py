@@ -1,16 +1,14 @@
 #!/usr/bin/env python
 """Add obsm["X_hvg"] to the STATE h5ads, matching how Arc trains ST.
 
-Arc's `state tx preprocess_train --num_hvgs 2000` stores an HVG matrix in
-obsm["X_hvg"] and trains with data.kwargs.embed_key=X_hvg; X stays the full
-normalized matrix and remains the decoder target under output_space=all. Our
-h5ads had no obsm at all, so ST was fed all 10,357 genes as input features.
+Arc's `state tx preprocess_train --num_hvgs 2000` stores an HVG matrix in obsm["X_hvg"] and
+trains with data.kwargs.embed_key=X_hvg, X staying the full normalized matrix and the decoder
+target under output_space=all. Our h5ads had no obsm at all, so ST was fed all 10,357 genes
+as input features. Writes a NEW directory; the existing cd4_perturb_wide_cs_sorted files are
+not touched, and row order is preserved so use_consecutive_loading stays valid.
 
   --stage hvg    pick the HVG set once, from train, shared by all 9 files
   --stage build  copy each h5ad to OUT_DIR and add obsm/X_hvg
-
-Writes a NEW directory; the existing cd4_perturb_wide_cs_sorted files are not touched.
-Row order is preserved, so use_consecutive_loading stays valid.
 """
 import argparse
 import sys
@@ -25,17 +23,17 @@ ROOT = Path(__file__).resolve().parents[2]
 # scGPT preprocessing script so the two gene spaces cannot drift apart. They are forced into
 # X_hvg: with embed_key=X_hvg these are the INPUT features, and a readout gene absent here
 # means the encoder never sees its basal level.
-_PREP = ROOT / "scripts/cd4_perturb_scripts/data_prep/preprocess_cd4_perturb.py"
+PREP = ROOT / "scripts/cd4_perturb_scripts/data_prep/preprocess_cd4_perturb.py"
 
 
 def protected_readouts():
     import re
-    src = _PREP.read_text()
+    src = PREP.read_text()
     out = []
     for name in ("PUB39_READOUT", "REG8_READOUT"):
         m = re.search(name + r"\s*=\s*\[(.*?)\]", src, re.S)
         if m is None:
-            sys.exit(f"FATAL: {name} not found in {_PREP}")
+            sys.exit(f"FATAL: {name} not found in {PREP}")
         out += re.findall(r'"([^"]+)"', m.group(1))
     return list(dict.fromkeys(out))
 SRC = ROOT / "data/state_data/cd4_perturb_wide_cs_sorted"

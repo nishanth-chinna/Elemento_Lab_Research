@@ -13,24 +13,12 @@
 #   sbatch submit_celleval_baseline.sh <eval_dir>            # model + baseline + diff
 #   CEILING=1 sbatch submit_celleval_baseline.sh <eval_dir>  # ...plus the real-data ceiling
 #
-# The eval_dir must already hold adata_pred.h5ad and adata_real.h5ad, which
-# `state tx predict --predict-only` writes. That is the ONLY thing predict does here --
-# it generates the prediction and computes no metrics, because its internal evaluator
-# hardcodes
-#     skip_metrics=["pearson_edistance", "clustering_agreement"]
-# (state/_cli/_tx/_predict.py, both the pseudobulk branch at ~l.617 and the per-cell
-# branch at ~l.852). Metrics from predict therefore cannot be compared against anything
-# `cell-eval run` produces: `cell-eval score` aborts on the column mismatch, and a manual
-# diff silently drops the two missing columns. Running BOTH sides through
-# `cell-eval run --profile full` is what makes the diff valid, so metrics are computed
-# here and never in predict.
-#
-# Why the baseline is mandatory rather than optional: every metric cell-eval reports is
-# uninterpretable without a null. Measured on this project -- the expected-direction rho
-# ranked seeds in the OPPOSITE order to ground truth; a Mem/Eff panel correlation of
-# +0.1427 was entirely explained by a shuffled null at +0.1442; scGPT's all-gene
-# pearson_delta of 0.058 LOSES to a mean-delta baseline at 0.101; and the control-only
-# baseline here scores pearson_delta 0.154, beating both.
+# The eval_dir must already hold adata_pred.h5ad and adata_real.h5ad from
+# `state tx predict --predict-only`. Metrics are computed HERE and never in predict: its
+# evaluator hardcodes skip_metrics=["pearson_edistance", "clustering_agreement"]
+# (state/_cli/_tx/_predict.py), so its numbers cannot be diffed against `cell-eval run`.
+# The baseline is mandatory, not optional -- no cell-eval metric is interpretable
+# without a null.
 set -euo pipefail
 EV="${1:?usage: sbatch submit_celleval_baseline.sh <eval_dir>}"
 [ -d "$EV" ] || { echo "ERROR: no such dir: $EV" >&2; exit 2; }
@@ -54,10 +42,8 @@ for f in "$PRED" "$REAL"; do
   [ -s "$f" ] || { echo "ERROR: $f missing. Run 'state tx predict --predict-only' first (do not pass --skip-adatas)." >&2; exit 2; }
 done
 
-# Stale metric tables from an older predict-computed run sit directly in $EV and are NOT
-# comparable to anything produced below (two fewer metrics). Everything written here goes
-# into model_eval/ and baseline_eval/, so they are ignored -- but say so, loudly, because
-# a leftover CD4_Tcell_agg_results.csv in $EV is exactly the file someone would read next.
+# Stale tables sitting directly in $EV have two fewer metrics and are NOT comparable.
+# Everything here goes into model_eval/ and baseline_eval/; warn loudly all the same.
 if ls "$EV"/*agg_results.csv >/dev/null 2>&1; then
   echo "WARNING: predict-era metric tables found in $EV:"
   ls "$EV"/*agg_results.csv | sed 's/^/           /'
@@ -69,15 +55,10 @@ echo "eval dir  : $EV"
 echo "profile   : $CE_PROFILE   threads: $THREADS   ceiling: $CEILING"
 
 # --- cell type handling ------------------------------------------------------------
-# `cell-eval baseline` builds obs from scratch holding only the perturbation column and
-# then ad.concat()s the real controls, which inner-joins obs down to that one column -- so
-# baseline.h5ad never carries cell_type, and its synthetic rows (p.0, p.1, ...) cannot be
-# joined back to the real cells to recover it. Passing --celltype-col to the baseline run
-# therefore dies with
-#   ValueError: Celltype column cell_type not found in adata.obs: Index(['gene'])
-# while NOT passing it to the model run changes the model's own numbers. The two sides
-# must use identical arguments or the diff is meaningless, so the comparison is always run
-# unsplit. With a single cell type that is arithmetically identical to the split run.
+# `cell-eval baseline` inner-joins obs down to the perturbation column, so baseline.h5ad
+# never carries cell_type and --celltype-col dies with "Celltype column cell_type not
+# found". Both sides must take identical arguments or the diff is meaningless, so the
+# comparison always runs unsplit -- identical arithmetic with a single cell type.
 NCT=$($PY - "$REAL" "$CTCOL" <<'PY'
 import sys, warnings; warnings.filterwarnings("ignore")
 import anndata as ad
@@ -96,11 +77,8 @@ fi
 # An unsplit `cell-eval run` writes "agg_results.csv"/"real_de.csv" with NO prefix, while
 # a --celltype-col run writes "<celltype>_agg_results.csv". Match both.
 #
-# These deliberately avoid `ls`: with `set -o pipefail`, `ls a b | head -1` returns ls's
-# exit 2 whenever ONE of the globs does not match, and because `VAR=$(...)` takes the
-# substitution's status, `set -e` then killed the whole script silently with status 2 --
-# after the model run had already finished. That cost job 3705851 on 2026-11-09. A glob
-# that matches nothing stays literal in bash, so `[ -f ]` on it is simply false.
+# Deliberately avoids `ls`: under pipefail a non-matching glob makes `ls a b | head -1`
+# exit 2, which `set -e` turns into a silent death after the model run has finished.
 first_existing() {
   local f
   for f in "$@"; do [ -f "$f" ] && { printf '%s\n' "$f"; return 0; }; done
@@ -132,8 +110,7 @@ else
 fi
 
 echo "=== 3/4 cell-eval run on the BASELINE ==="
-# Reuse the real-data DE the model run just computed: it is the same adata_real and the
-# same pdex call, so recomputing it would burn ~10 min to produce an identical table.
+# Reuse the model run's real-data DE: same adata_real, same pdex call, ~10 min saved.
 DR_ARG=""
 DE_REAL=$(de_of "$EV/model_eval")
 [ -n "$DE_REAL" ] && { DR_ARG="-dr $DE_REAL"; echo "  reusing real DE: $DE_REAL"; }
@@ -150,9 +127,8 @@ BAGG=$(agg_of "$EV/baseline_eval")
 echo "  baseline agg : $BAGG"
 
 echo "=== 4/4 cell-eval score (model minus baseline) ==="
-# `cell-eval score` is a separate command -- `cell-eval run` evaluates ONE prediction and
-# has no notion of a second table -- so a diff still has to be asked for explicitly. It
-# works natively now only because steps 1 and 3 ran the same command at the same profile.
+# `cell-eval run` evaluates ONE prediction, so the diff must be asked for explicitly; it
+# works only because steps 1 and 3 ran the same command at the same profile.
 $CE score -i "$AGG" -I "$BAGG" -o "$EV/baseline_diff.csv"
 echo "wrote $EV/baseline_diff.csv"
 column -s, -t "$EV/baseline_diff.csv" 2>/dev/null || cat "$EV/baseline_diff.csv"

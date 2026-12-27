@@ -61,14 +61,8 @@ PRIORITY_GENES = [
     'CARD11', 'BCL10', 'MALT1', 'RELA',
     'IL2RB', 'IL2RG', 'JAK1', 'JAK3', 'STAT5B', 'MYB',
 
-    # Neutral perturbation references. ACTB and RPL13A are qPCR-style housekeeping genes,
-    # picked for stable MEASUREMENT, but a baseline here answers a different question: what
-    # does a knockout that does nothing look like? By that standard both are poor. Actin
-    # drives immune-synapse formation and granule polarization, and ribosomal-protein loss
-    # triggers ribosomal stress. REEP5 (ER membrane shaping) and EMC7 (ER membrane protein
-    # insertion) have no described role in T cell differentiation, signalling or cytotoxicity.
-    # Expression is lower, which does not matter: the perturbation is encoded as a token, so
-    # the gene only has to be in the gene space for the knockout to be representable.
+    # Neutral references are REEP5/EMC7, not ACTB/RPL13A: housekeeping genes are picked for
+    # stable measurement, but neither is inert in T cells.
     'REEP5', 'EMC7',
 ]
 # TCEB2 and ELOB are the same gene under old/new HGNC symbols; both listed so whichever
@@ -98,12 +92,12 @@ REG8_READOUT = ["LAG3", "PDCD1", "CTLA4", "HAVCR2", "TIGIT", "TOX", "LAYN", "CXC
                 "ENTPD1"]
 # Read from data/panels/protected_readouts.txt so scGPT, STATE and PIE protect exactly the
 # same genes. The two lists above are kept as the documented fallback if the file is absent.
-def _protected_readouts_path():
+def protected_readouts_path():
     """data/panels/ when the data tree is present, else the copy shipped in the repo."""
-    from pathlib import Path as _P
-    import os as _os
-    cands = [_P(_os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
-    here = _P(__file__).resolve()
+    from pathlib import Path as P
+    import os
+    cands = [P(os.environ.get("PROJECT_ROOT", ".")) / "data/panels/protected_readouts.txt"]
+    here = P(__file__).resolve()
     for up in (2, 3):
         if len(here.parents) > up:
             cands.append(here.parents[up] / "cd4_perturb_scripts/data_prep/protected_readouts.txt")
@@ -113,34 +107,29 @@ def _protected_readouts_path():
             return c
     return cands[0]
 
-_PROT_FILE = _protected_readouts_path()
-if _PROT_FILE.is_file():
-    PROTECTED_READOUTS = [l.strip() for l in open(_PROT_FILE)
+PROT_FILE = protected_readouts_path()
+if PROT_FILE.is_file():
+    PROTECTED_READOUTS = [l.strip() for l in open(PROT_FILE)
                           if l.strip() and not l.startswith("#")]
 else:
     PROTECTED_READOUTS = list(dict.fromkeys(PUB39_READOUT + REG8_READOUT))
 
 data_name = args.condition
-# DATA_TAG selects which filtered dataset to preprocess, and is carried through to EVERY
-# output path. Empty (the default) reproduces v1 exactly. DATA_TAG=v2 reads
-# {cond}_selected_perts_v2.h5ad and writes cd4_perturb_{cond}_v2/, leaving the v1 GEARS
-# directory -- which backs all 45 trained models -- untouched. Without this the script would
-# rebuild cd4_perturb_{cond}/ in place and silently invalidate every existing model.
-# absolute: this file sits 3 levels under the root, so a relative path breaks on a move
-_ROOT = Path(__file__).resolve().parents[3]
+# DATA_TAG picks the filtered dataset and is threaded through every output path, so a rebuild cannot clobber an existing GEARS directory.
+ROOT = Path(__file__).resolve().parents[3]
 DATA_TAG = os.environ.get("DATA_TAG", "").strip()
-_suffix = f"_{DATA_TAG}" if DATA_TAG else ""
-dataset_name = f"cd4_perturb_{data_name}{_suffix}"
-cd4_perturb_path = str(_ROOT / f'data/cd4_perturb_data/{data_name}_selected_perts{_suffix}.h5ad')
+suffix = f"_{DATA_TAG}" if DATA_TAG else ""
+dataset_name = f"cd4_perturb_{data_name}{suffix}"
+cd4_perturb_path = str(ROOT / f'data/cd4_perturb_data/{data_name}_selected_perts{suffix}.h5ad')
 if not os.path.exists(cd4_perturb_path):
     raise SystemExit(f"input not found: {cd4_perturb_path} (DATA_TAG={DATA_TAG!r})")
-_gears_out = _ROOT / "data" / "cd4_perturb_data" / dataset_name
-if DATA_TAG and _gears_out.exists() and os.environ.get("OVERWRITE", "0") != "1":
-    raise SystemExit(f"REFUSING TO OVERWRITE existing GEARS dir {_gears_out}. "
+gears_out = ROOT / "data" / "cd4_perturb_data" / dataset_name
+if DATA_TAG and gears_out.exists() and os.environ.get("OVERWRITE", "0") != "1":
+    raise SystemExit(f"REFUSING TO OVERWRITE existing GEARS dir {gears_out}. "
                      f"Set OVERWRITE=1 or change DATA_TAG.")
 logger.info(f"DATA_TAG={DATA_TAG!r}  input={cd4_perturb_path}  dataset_name={dataset_name}")
 adata = sc.read_h5ad(cd4_perturb_path)
-_raw_reference_genes = set(adata.var_names.astype(str))
+raw_reference_genes = set(adata.var_names.astype(str))
 logger.info(adata.obs['perturbed_gene_name'].unique().tolist())
 logger.info(adata.X.shape)
 logger.info(adata.obs['perturbed_gene_name'].value_counts())
@@ -164,17 +153,17 @@ sc.pp.filter_cells(adata, min_genes=200)
 # filter_genes runs BEFORE the protected union below, so a protected gene expressed in <3
 # cells would be deleted before protection could act -- the v1 RPL13A failure. Exempt the
 # published readouts and the perturbed genes from the cull instead.
-_protected_now = set(PROTECTED_READOUTS) | set(map(str, pert_genes))
+protected_now = set(PROTECTED_READOUTS) | set(map(str, pert_genes))
 if sp.issparse(adata.X):
-    _ncells = adata.X.getnnz(axis=0)          # exact for non-negative counts, no copy
+    ncells = adata.X.getnnz(axis=0)          # exact for non-negative counts, no copy
 else:
-    _ncells = np.asarray((adata.X > 0).sum(axis=0)).ravel()
-_keep_gene = (_ncells >= 3) | adata.var_names.isin(_protected_now)
-_rescued = sorted(set(adata.var_names[(_ncells < 3) & adata.var_names.isin(_protected_now)]))
-logger.info(f"filter_genes(min_cells=3): keeping {int(_keep_gene.sum())} of {adata.n_vars}")
-if _rescued:
-    logger.warning(f"   RESCUED {len(_rescued)} protected genes under min_cells=3: {_rescued}")
-adata = adata[:, _keep_gene].copy()
+    ncells = np.asarray((adata.X > 0).sum(axis=0)).ravel()
+keep_gene = (ncells >= 3) | adata.var_names.isin(protected_now)
+rescued = sorted(set(adata.var_names[(ncells < 3) & adata.var_names.isin(protected_now)]))
+logger.info(f"filter_genes(min_cells=3): keeping {int(keep_gene.sum())} of {adata.n_vars}")
+if rescued:
+    logger.warning(f"   RESCUED {len(rescued)} protected genes under min_cells=3: {rescued}")
+adata = adata[:, keep_gene].copy()
 logger.info(f"Number of cells after initial filtering: {adata.n_obs}")
 logger.info(f"Number of genes after initial filtering: {adata.n_vars}")
 
@@ -208,16 +197,16 @@ sc.pp.log1p(adata) # This is the log normalization step
 
 # Guarantee, not a log line: every protected gene that exists in the raw reference must be
 # in the final gene space, and so must every perturbed gene.
-_final = set(adata.var_names)
-_want_pub = [g for g in PROTECTED_READOUTS if g in _raw_reference_genes]
-_lost_pub = [g for g in _want_pub if g not in _final]
-_lost_pert = [g for g in map(str, pert_genes) if g in _raw_reference_genes and g not in _final]
-logger.info(f"protected readouts in final space: {len(_want_pub) - len(_lost_pub)}/{len(_want_pub)} "
+final = set(adata.var_names)
+want_pub = [g for g in PROTECTED_READOUTS if g in raw_reference_genes]
+lost_pub = [g for g in want_pub if g not in final]
+lost_pert = [g for g in map(str, pert_genes) if g in raw_reference_genes and g not in final]
+logger.info(f"protected readouts in final space: {len(want_pub) - len(lost_pub)}/{len(want_pub)} "
             f"(of {len(PROTECTED_READOUTS)} requested; "
-            f"{len(PROTECTED_READOUTS) - len(_want_pub)} absent from the reference)")
-if _lost_pub or _lost_pert:
+            f"{len(PROTECTED_READOUTS) - len(want_pub)} absent from the reference)")
+if lost_pub or lost_pert:
     raise SystemExit(f"FATAL: protected genes lost from the gene space. "
-                     f"readouts={_lost_pub} perturbed={_lost_pert[:20]}")
+                     f"readouts={lost_pub} perturbed={lost_pert[:20]}")
 
 logger.info(f"adata matrix: {adata.X}")
 logger.info(f"Shape of preprocessed data: {adata.X.shape}")
@@ -261,10 +250,10 @@ logger.info(f"Perturbed genes: {pert_genes}")
 logger.info(f"Conditions: {adata.obs['condition'].unique().tolist()}")
 logger.info(f"Condition value counts:\n{adata.obs['condition'].value_counts()}")
 
-adata.write_h5ad(str(_ROOT / f'data/cd4_perturb_data/{dataset_name}_preprocessed.h5ad'))
+adata.write_h5ad(str(ROOT / f'data/cd4_perturb_data/{dataset_name}_preprocessed.h5ad'))
 
 set_seed(42)
-gears_root = str(_ROOT / "data/cd4_perturb_data")
+gears_root = str(ROOT / "data/cd4_perturb_data")
 pert_data = PertData(gears_root)
 pert_data.new_data_process(dataset_name=dataset_name, adata=adata)
 # A custom stratified split can be installed BEFORE prepare_split, which loads an existing
@@ -274,14 +263,14 @@ pert_data.new_data_process(dataset_name=dataset_name, adata=adata)
 # (GEARS draws a placeholder), then make_split_stratified.py against the perturb_processed.h5ad below,
 # then overwrite these pickles. Downstream finetune/predict call prepare_split again and pick
 # up whatever is on disk.
-_cs = os.environ.get("CUSTOM_SPLIT_DIR", "").strip()
-if _cs:
-    import shutil, glob as _glob
-    _dst = Path(gears_root) / dataset_name / "splits"
-    _dst.mkdir(parents=True, exist_ok=True)
-    for _f in _glob.glob(os.path.join(_cs, "*.pkl")):
-        shutil.copy2(_f, _dst / os.path.basename(_f))
-        logger.info(f"installed custom split {os.path.basename(_f)} -> {_dst}")
+cs = os.environ.get("CUSTOM_SPLIT_DIR", "").strip()
+if cs:
+    import shutil, glob
+    dst = Path(gears_root) / dataset_name / "splits"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in glob.glob(os.path.join(cs, "*.pkl")):
+        shutil.copy2(f, dst / os.path.basename(f))
+        logger.info(f"installed custom split {os.path.basename(f)} -> {dst}")
 pert_data.prepare_split(split="simulation", seed=1)
 logger.info(f"GEARS dataset ready at {gears_root}/{dataset_name}")
 logger.info(f"NEXT: regenerate the split from the authoritative preprocessed data --")

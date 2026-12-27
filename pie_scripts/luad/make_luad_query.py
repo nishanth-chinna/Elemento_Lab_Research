@@ -2,15 +2,13 @@
 """Query file for `pie infer`: which perturbations to predict, in each LUAD context.
 
 Format is a split file, {"dataset.context": [perts]}, and the context must exist in the
-controls-only dir (datamodule.rows_from_query).
+controls-only dir (datamodule.rows_from_query). PIE has no learned perturbation embedding --
+identity comes from gene-keyed knowledge sources (esm2 / ncbi_text / string_space /
+depmap_gene_effect) and rows_from_query validates only dataset+context, so under allscreen an
+unseen perturbation is still scorable if a source carries that gene.
 
   --scope model      every perturbation the model knows (default)
   --scope allscreen  every gene the screen targets, not just PIE's train vocab
-
-PIE has no learned perturbation embedding: identity comes from gene-keyed knowledge sources
-(esm2 / ncbi_text / string_space / depmap_gene_effect), and rows_from_query validates only
-dataset+context. So under --scope allscreen an unseen perturbation is still scorable, as long
-as a source carries that gene; genes carried by too few sources are dropped and reported.
 """
 from __future__ import annotations
 import os

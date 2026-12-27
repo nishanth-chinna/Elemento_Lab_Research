@@ -1,18 +1,14 @@
 #!/usr/bin/env python
 """Figures and tables for the condition-split analysis (Stim8hr vs Stim48hr).
 
-Everything here uses a PER-CONDITION activity gate. Taking n_DE as the max across
-conditions leaks: IFNGR1 is n_DE 110 at 8h and 3 at 48h, so a max-gate carried it into the
-48h ranking while inert, where it placed 2nd on noise and a pooled average then reported
-it as the top hit of the screen. 800 perturbations disagree between the two conditions on
-this gate, so it is not a corner case.
-
-The two conditions are also not pooled, because they do not measure the same thing: the
-same panel correlates only +0.37 (clean3) to +0.59 (exh8e) between them.
-
-No cytotoxicity panel: that is a CD8 effector program, and CD4's function is help.
+Everything here uses a PER-CONDITION activity gate. Taking n_DE as the max across conditions
+leaks: IFNGR1 is n_DE 110 at 8h and 3 at 48h, so a max-gate carried it into the 48h ranking
+while inert, where it placed 2nd on noise and a pooled average then reported it as the screen's
+top hit -- and 800 perturbations disagree between conditions on this gate. The conditions are
+not pooled either, because they do not measure the same thing: the same panel correlates only
++0.37 (clean3) to +0.59 (exh8e) between them. No cytotoxicity panel: that is a CD8 effector
+program, and CD4's function is help.
 """
-import os
 import argparse, glob, os, sys
 import numpy as np, pandas as pd
 import matplotlib
@@ -105,15 +101,7 @@ def build(d, de_h5ad, min_de, min_cells, min_meas):
 def scale_diagnostic(d, de_h5ad, min_de, min_cells):
     """Is the robust z denominator degenerate for this panel?
 
-    rank() divides by the MAD of the effect across perturbations within each
-    donor x condition. For a panel that almost nothing scores on, nearly every
-    perturbation has the same near-zero effect, the MAD collapses toward 0, and the few
-    that differ get divided into four-figure z-scores. clean3 and clean5 do exactly this:
-    NTC mean 0.0020 and 0.0013, MAD EXACTLY 0 in D1/Stim8hr, max |z| 1590 and 1040 against
-    22.7 for core6. Their top hits (XRN1, VPS35, KRT72, TBX22, HOXB2) are
-    divide-by-near-zero artefacts, not biology -- keratin and HOX genes in T cells is the
-    tell. Any panel flagged here must not be ranked with this scoring.
-    """
+    On sparse panels the MAD collapses to ~0; a flagged panel must not use rank(raw=False)."""
     dirs = [d] if isinstance(d, str) else list(d)
     frames = []
     for dd in dirs:
@@ -252,7 +240,7 @@ MARK = {"SAGA": (GROUPS["SAGA"], BLUE),
         "TCR signalosome": (TCR_SET, AQUA)}
 
 
-def _fam(p):
+def fam(p):
     for k, (gs, _) in MARK.items():
         if p in gs:
             return k
@@ -262,11 +250,7 @@ def _fam(p):
 def fig_waterfall(S, out):
     """Every perturbation ordered by RAW mean effect: all panels x both conditions.
 
-    Raw AUCell units, no z-scoring. The earlier robust-z divided by a MAD that collapses
-    on sparse panels (clean3 MAD exactly 0 in one file, max |z| 1590) and manufactured its
-    own top hits. Donor scale heterogeneity is real (SD of effect varies 3.1x at 8hr) but
-    correcting it moves the ranking only to rho +0.91-0.97 and changes no conclusion.
-    """
+    Raw AUCell units, no z-scoring -- the MAD denominator manufactures its own top hits."""
     fig, axes = plt.subplots(len(CONDS), len(SIGS),
                              figsize=(3.4 * len(SIGS), 3.8 * len(CONDS)))
     for i, cond in enumerate(CONDS):
@@ -275,7 +259,7 @@ def fig_waterfall(S, out):
             r = S[(cond, sig)].sort_values().reset_index()
             r.columns = ["pert", "eff"]
             r["rank"] = np.arange(1, len(r) + 1)
-            r["fam"] = r.pert.map(_fam)
+            r["fam"] = r.pert.map(fam)
             bg = r[r.fam.isna()]
             ax.scatter(bg["rank"], bg.eff, s=6, c=GRAY, lw=0, rasterized=True,
                        label="other" if (i == 0 and j == 0) else None)
@@ -303,10 +287,7 @@ def fig_waterfall(S, out):
 def fig_top_table(S, out, sig, top=100, per_col=25):
     """Top `top` perturbations for one panel, both conditions side by side.
 
-    One block of columns per condition so the two timepoints can be compared directly --
-    they are different experiments (same panel, rho +0.35 to +0.57 between them), so a
-    single pooled list would hide which hits are acute and which take 48h to appear.
-    """
+    One column block per condition -- different experiments, so pooling hides the acute hits."""
     nblk = int(np.ceil(top / per_col))
     ncol = nblk * len(CONDS)
     fig, axes = plt.subplots(1, ncol, figsize=(4.4 * ncol, 0.29 * per_col + 2.2))
@@ -314,7 +295,7 @@ def fig_top_table(S, out, sig, top=100, per_col=25):
     for ci, cond in enumerate(CONDS):
         r = S[(cond, sig)].sort_values().head(top).reset_index()
         r.columns = ["pert", "eff"]
-        r["fam"] = r.pert.map(_fam)
+        r["fam"] = r.pert.map(fam)
         vmax = r.eff.abs().max() * 1.1
         for b in range(nblk):
             ax = axes[ci * nblk + b]

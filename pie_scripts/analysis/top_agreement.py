@@ -102,8 +102,8 @@ def heatmaps(keys, R, B, out, p):
              "of the list geometrically.\nHigh rho with low RBO means the bulk ordering agrees "
              "while the head of the list does not.", ha="center", fontsize=8.6, color="#444")
     fig.tight_layout(rect=[0, 0.11, 1, 0.95])
-    from pathlib import Path as _P
-    _P(out).parent.mkdir(parents=True, exist_ok=True)
+    from pathlib import Path as P
+    P(out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=175, bbox_inches="tight", facecolor="white")
     print(f"\nwrote {out}")
 

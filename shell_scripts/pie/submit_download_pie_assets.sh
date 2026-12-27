@@ -9,10 +9,8 @@
 #
 # Download the PIE cross-dataset checkpoint and the GENE-LEVEL knowledge sources.
 #
-# Scope is deliberate. PIE_sources is 44 GB, of which 43 GB is ncbi_text/embeddings.npy.
-# The gate -- does PIE's knowledge representation identify perturbations with similar
-# EFFECTS, which GO failed to do -- only needs the per-gene sources, ~750 MB. ncbi_text is
-# pulled separately and only if the gate passes and we proceed to `pie infer`.
+# Scope is deliberate: PIE_sources is 44 GB, 43 GB of it ncbi_text/embeddings.npy, but the
+# per-gene sources are only ~750 MB. ncbi_text is pulled separately, before `pie infer`.
 #
 # Revision is pinned to the one replogle_xdataset.yaml references
 # (fb624a5158a7f37dfa13a015cdacadb985549d26) so the sources match the checkpoint.
@@ -48,7 +46,7 @@ echo "=== 1/2 checkpoint: arcinstitute/PIE_replogle_xdataset (~0.97 GB) ==="
 echo
 echo "=== 2/2 gene-level knowledge sources (~750 MB; ncbi_text EXCLUDED) ==="
 # esm2            protein-sequence embedding      98 MB
-# string_space    PPI / complex co-membership     20 MB  <- the one GO was a proxy for
+# string_space    PPI / complex co-membership     20 MB
 # depmap_gene_effect  co-essentiality profile     88 MB
 # perturbation_text   curated perturbation text  153 MB
 # gene_text           curated gene text          389 MB

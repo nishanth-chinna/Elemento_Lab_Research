@@ -226,7 +226,6 @@ LUAD transfer, panels and ranking:
 | script | what it does |
 |---|---|
 | `submit_state_wide.sh` | STATE on the wide dataset — all three culture conditions as contexts |
-| `submit_job_state_cd4_perturb.sh` | single-run driver, mirroring the scGPT one so the two are comparable |
 | `submit_state_rebuild_protected.sh` | rebuilds the gene space as HVG + perturbed + the shared 72-gene `protected_readouts.txt` (PUB39 + REG8 + exh25 + preexh25 + exh_preexh25 + treg25) |
 | `submit_state_prot_chain.sh` | the stages of that rebuild: `split`, `sort`, `toml`. Everything writes to `*_prot_*` paths |
 | `submit_xhvg.sh` | adds `X_hvg`. Must be a batch job — the HVG stage densifies ~600k × ~10.3k per `batch_key` group |

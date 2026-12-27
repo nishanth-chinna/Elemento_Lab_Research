@@ -19,26 +19,24 @@ LOGS = ROOT / "logs/train"
 OUT  = ROOT / "results/cd4_perturb/analysis/pie/training"
 
 
-class _Stub:
+class Stub:
     def __init__(self, *a, **k): pass
     def __repr__(self): return "<stub>"
 
 
-class _StorageRef:
+class StorageRef:
     """Marker for a torch storage class, so persistent_load knows the dtype."""
     def __init__(self, name): self.name = name
 
 
-_FMT = {"FloatStorage": ("f", 4), "DoubleStorage": ("d", 8), "HalfStorage": ("e", 2),
+FMT = {"FloatStorage": ("f", 4), "DoubleStorage": ("d", 8), "HalfStorage": ("e", 2),
         "LongStorage": ("q", 8), "IntStorage": ("i", 4)}
 
 
 def ckpt_meta(p: Path) -> dict:
     """Read epoch/global_step/monitor/best_score from the ckpt WITHOUT loading the weights.
 
-    Unpickles only data.pkl and, for persistent storage ids, reads just that storage's bytes
-    out of the zip -- a 0-d monitored score is 4 bytes, not 893MB.
-    """
+    Unpickles only data.pkl and single storages, so a 0-d score costs 4 bytes not 893 MB."""
     import io, pickle, struct, zipfile
 
     zf = zipfile.ZipFile(p)
@@ -49,7 +47,7 @@ def ckpt_meta(p: Path) -> dict:
     prefix = pkl[: -len("data.pkl")]
 
     def read_storage(key, dtype_name, numel):
-        fmt = _FMT.get(dtype_name)
+        fmt = FMT.get(dtype_name)
         if fmt is None or numel is None or numel > 64:
             return None                       # only small scalars are worth fetching
         cand = [f"{prefix}data/{key}", f"{prefix}{key}"]
@@ -65,7 +63,7 @@ def ckpt_meta(p: Path) -> dict:
         def find_class(self, module, name):
             if module.startswith("torch"):
                 if name.endswith("Storage"):
-                    return _StorageRef(name)
+                    return StorageRef(name)
                 if name in ("_rebuild_tensor_v2", "_rebuild_tensor", "_rebuild_parameter"):
                     def rebuild(storage, storage_offset=0, size=(), *a, **k):
                         if isinstance(storage, list) and storage:
@@ -73,17 +71,17 @@ def ckpt_meta(p: Path) -> dict:
                             except Exception: return storage[0]
                         return None
                     return rebuild
-                return _Stub
+                return Stub
             try: return super().find_class(module, name)
-            except Exception: return _Stub
+            except Exception: return Stub
         def persistent_load(self, pid):
             try:
-                tag, stype, key, _loc, numel = pid[0], pid[1], pid[2], pid[3], pid[4]
+                tag, stype, key, loc, numel = pid[0], pid[1], pid[2], pid[3], pid[4]
             except Exception:
                 return None
             if tag != "storage":
                 return None
-            dname = stype.name if isinstance(stype, _StorageRef) else str(stype)
+            dname = stype.name if isinstance(stype, StorageRef) else str(stype)
             return read_storage(key, dname, numel)
 
     try:
@@ -104,7 +102,7 @@ def ckpt_meta(p: Path) -> dict:
         out["monitor"] = v["monitor"]
         s = v.get("best_model_score")
         if not isinstance(s, (int, float)):
-            for _path, score in (v.get("best_k_models") or {}).items():
+            for path, score in (v.get("best_k_models") or {}).items():
                 if isinstance(score, (int, float)): s = score; break
         out["best_score"] = float(s) if isinstance(s, (int, float)) else None
     return out

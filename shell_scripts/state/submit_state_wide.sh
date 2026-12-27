@@ -5,16 +5,14 @@
 #SBATCH --gres=gpu:1
 # ~6.5 GB per dataloader worker; 10 workers fit in 300 G, 46 needed 900 G.
 #SBATCH --mem=400G
-# 12, not 48: 46 workers gave a 32-min startup with ZERO steps (job 4723941) because each
-# worker builds its own metadata cache over the 9 files. The I/O fix is the sorted dataset
-# plus use_consecutive_loading, not more workers.
+# 12, not 48: each worker builds its own metadata cache, so 46 gave a 32-min startup with
+# ZERO steps. The I/O fix is the sorted dataset plus use_consecutive_loading.
 #SBATCH -c 12
 #SBATCH -o ${PROJECT_ROOT}/logs/train/state_wide_%x_%j.out
 #SBATCH -e ${PROJECT_ROOT}/logs/train/state_wide_%x_%j.err
 #
 # STATE on the WIDE CD4 dataset: one dataset spanning all three culture conditions as
-# cell_type, cell-level split. submit_job_state_cd4_perturb.sh cannot drive this -- it
-# builds DATA from a hardcoded cd4_perturb_<condition> path, one condition per run.
+# cell_type, cell-level split, all three contexts in one dataset.
 #
 #   sbatch submit_state_wide.sh train   [lr]
 #   sbatch submit_state_wide.sh predict [lr]
@@ -28,25 +26,22 @@ ROOT=${PROJECT_ROOT}
 STATE_ENV=${STATE_ENV:-state_conda}
 STATE=$ROOT/envs/$STATE_ENV/bin/state
 
-# Default to the SORTED copy: each (cell_type,pert) group is one contiguous run, which
-# use_consecutive_loading requires. Unsorted the groups were ~469 separate runs and
-# every 512-cell set became ~512 random Lustre reads (16 s/step, job 4719759).
+# Default to the SORTED copy: use_consecutive_loading needs each (cell_type,pert) group to
+# be one contiguous run. Unsorted, every 512-cell set became ~512 random Lustre reads.
 DS_NAME=${DS_NAME:-cd4_perturb_wide_cs_sorted}
 DATA=${DATA:-$ROOT/data/state_data/$DS_NAME}
 # overridable: the fewshot split lives in a differently-named TOML in the same dir
 TOML=${TOML:-$DATA/$DS_NAME.toml}
 [ -f "$TOML" ] || { echo "ERROR: no TOML at $TOML" >&2; exit 2; }
 
-# Defaults track Arc's own README example for `state tx train`:
-#   data.kwargs.embed_key=X_hvg  training.max_steps=40000  training.batch_size=8  model=state
-# `shared` runs 100k steps at batch 8 with basal_mapping_strategy=batch and
-# batch_encoder=true -- NOT STATE's defaults (16 / random / False). Match it only when
-# comparability with the shared-split results is the point.
+# Defaults track Arc's README example (max_steps=40000, batch_size=8, model=state).
+# `shared` instead runs 100k at batch 8 with basal_mapping_strategy=batch and
+# batch_encoder=true -- NOT STATE's defaults; match it only for comparability with it.
 MAX_STEPS=${MAX_STEPS:-40000}
 BATCH_SIZE=${BATCH_SIZE:-8}      # cell SETS (x cell_set_len=512 cells), NOT cells
 MODEL_PRESET=${MODEL_PRESET:-state}   # state (1 enc/dec, 768) | tahoe_best (4 enc/dec, 1440)
-# Arc trains ST on ~2000 HVGs in obsm["X_hvg"] (checkpoints are named ST-HVG-*), not the full
-# gene matrix. Our h5ads have NO obsm, so this stays empty until they are rebuilt.
+# Arc trains ST on ~2000 HVGs in obsm["X_hvg"], not the full gene matrix. Empty by default:
+# set EMBED_KEY=X_hvg and point DATA at the _xhvg build that submit_xhvg.sh writes.
 EMBED_KEY=${EMBED_KEY:-}
 VAL_FREQ=${VAL_FREQ:-1000}
 # The 10% val split is 1.05M cells and one full pass measured 78 MINUTES, so at
@@ -56,10 +51,8 @@ CONSECUTIVE=${CONSECUTIVE:-true}   # requires the sorted dataset; cell_load vali
 PREDICT_ONLY=${PREDICT_ONLY:-1}    # metrics come from cell-eval, not from predict
 RUN_SUFFIX=${RUN_SUFFIX:-}
 EXTRA_OVERRIDES=${EXTRA_OVERRIDES:-}
-# Layout: results/cd4_perturb/state/<name>/ -- name is <split> for a model and
-# <split>_<arm> for a baseline, so the name alone says which is which. `state tx train`
-# writes output_dir/name/, so setting output_dir to the state/ dir puts the run exactly one
-# level deep instead of the old state_<long>/<long>/ double nesting.
+# Layout: results/cd4_perturb/state/<name>/ -- <split> for a model, <split>_<arm> for a
+# baseline. `state tx train` writes output_dir/name/, so output_dir is the state/ dir.
 RUN_NAME=${RUN_NAME:-${DS_NAME}_${LR}${RUN_SUFFIX}}
 NAME="$RUN_NAME"
 RUN=$ROOT/results/cd4_perturb/state
@@ -114,10 +107,8 @@ case "$STAGE" in
     CKPT_NAME=${CKPT_NAME:-best.ckpt}
     [ -f "$MODELDIR/config.yaml" ] || { echo "ERROR: no config.yaml at $MODELDIR" >&2; exit 2; }
     [ -f "$MODELDIR/checkpoints/$CKPT_NAME" ] || { echo "ERROR: no $CKPT_NAME in $MODELDIR/checkpoints" >&2; exit 2; }
-    # --predict-only: write adata_{pred,real}.h5ad and compute NO metrics. predict's own
-    # evaluator hardcodes skip_metrics, so its table has two fewer columns than
-    # `cell-eval run` and cannot be diffed against a baseline. It is also what made this
-    # job blow a 6 h wall (job 4728147): the DE pass is ~10 h at its 12 threads.
+    # --predict-only: write adata_{pred,real}.h5ad and compute NO metrics. predict hardcodes
+    # skip_metrics, so its table cannot be diffed against a baseline, and its DE pass is ~10 h.
     # Score afterwards with shell_scripts/analysis/submit_celleval_baseline.sh.
     "$STATE" tx predict --output-dir "$MODELDIR" --checkpoint "$CKPT_NAME" ${PREDICT_ONLY:+--predict-only}
     ;;

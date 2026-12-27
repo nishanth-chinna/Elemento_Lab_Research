@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """Is PIE beating the baselines a model has to beat?
 
-Scores the SAME 1,237 held-out rows with PIE's own metric code (imported, not
-reimplemented) under four predictors:
-
-  random          uniform scores            -> the chance floor
-  gene-marginal   rank genes by how often they are DE across TRAIN rows; identical ranking
-                  for every perturbation, so it knows nothing about the perturbation
-  control-expr    rank genes by control mean expression in that context
-  PIE             the trained model (from its eval output)
-
+Scores the SAME 1,237 held-out rows with PIE's own metric code (imported, not reimplemented)
+under four predictors: `random` (the chance floor), `gene-marginal` (genes ranked by how
+often they are DE across TRAIN rows -- an identical ranking for every perturbation),
+`control-expr` (genes ranked by control mean expression in that context), and PIE itself.
 The gene-marginal row is the one that matters: it is perturbation-blind, so anything PIE
 gains over it is the part that is actually about the perturbation.
 """

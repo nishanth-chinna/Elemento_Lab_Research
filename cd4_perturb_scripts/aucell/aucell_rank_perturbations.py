@@ -1,30 +1,15 @@
 #!/usr/bin/env python
 """Rank screen perturbations by their effect on the AUCell exhaustion score.
 
-Stim8hr + Stim48hr only. Rest is excluded by default and should stay excluded: over 90%
-of its control cells score exactly 0 on core6, so there is no distribution to move and its
-donor scatter collapses onto the axes.
-
-Each perturbation is measured up to 8 times (4 donors x 2 conditions). Within every
-donor x condition the raw effect (pert mean - NTC mean of that same file) is turned into a
-robust z against the other ACTIVE perturbations in that same file, using median/MAD rather
-than mean/SD so a handful of large movers cannot set the scale. That keeps donor depth and
-condition differences out of the comparison -- they are large here, up to 2.3x between
-donors within one condition.
-
-Combining: mean z across measurements, scaled by sqrt(n_measurements) (Stouffer). A
-perturbation seen in 8 files is believed more than one seen in 2.
-
-NEGATIVE = exhaustion reduced = the favourable direction.
-
-The n_DE gate is not optional. Ungated, every signature -- including the activation
-positive control -- sits at ~+0.02 across-donor reproducibility, because 60% of
-perturbations are transcriptionally inert and dilute everything. See
-ungated-correlations-are-dilution. Even gated, a 4-donor mean has Spearman-Brown
-reliability ~0.43, so this ranking is evidence about the TOP AND BOTTOM OF THE LIST, not
-about any individual perturbation.
+Stim8hr + Stim48hr only -- over 90% of Rest control cells score exactly 0 on core6, so there
+is no distribution to move. Each perturbation is measured up to 8 times (4 donors x 2
+conditions); within each donor x condition the raw effect becomes a robust z (median/MAD)
+against the other ACTIVE perturbations in that file, then combines as a mean z scaled by
+sqrt(n) (Stouffer). NEGATIVE = exhaustion reduced = favourable. The n_DE gate is not
+optional: ungated, everything including the positive control sits at ~+0.02 because 60% of
+perturbations are inert. Even gated, reliability is ~0.43 -- this ranks the TOP AND BOTTOM
+OF THE LIST, not any individual perturbation.
 """
-import os
 import argparse, glob, os
 import numpy as np, pandas as pd
 
@@ -71,20 +56,7 @@ def load(d, de_h5ad, sig, min_de, min_cells, conds):
 def rank(df, raw=True):
     """Aggregate each perturbation's effect across donors.
 
-    raw=True (default) ranks on the MEAN RAW EFFECT -- pert mean AUCell minus the NTC mean
-    of the same file -- in the units of the score itself.
-
-    raw=False restores the earlier robust-z scoring, which divided the effect by its MAD
-    across perturbations within each donor x condition. That denominator COLLAPSES for a
-    sparse panel: clean3 and clean5 have NTC means of 0.0020 and 0.0013, a MAD of exactly
-    0 in D1/Stim8hr, and max |z| of 1590 and 1040 against 22.7 for core6, which turned
-    divide-by-near-zero noise into their top hits (KRT72, TBX22, HOXB2 -- keratin and HOX
-    genes in T cells). Only use raw=False for a panel that passes the scale diagnostic.
-
-    The raw mean carries its own caveat: donors differ ~2.3x in baseline (NTC core4 0.0130
-    to 0.0293 across files), so it weights high-baseline donors more. sd_eff and n_donors
-    are reported so that is visible rather than hidden.
-    """
+    raw=False uses robust z, whose MAD collapses on sparse panels -- see scale_diagnostic()."""
     if raw:
         out = (df.groupby("pert")
                  .agg(n_meas=("eff", "size"), n_donors=("donor", "nunique"),
@@ -93,10 +65,10 @@ def rank(df, raw=True):
                  .reset_index())
         out["score"] = out.mean_eff
         return out.sort_values("score").reset_index(drop=True)
-    return _rank_z(df)
+    return rank_z(df)
 
 
-def _rank_z(df):
+def rank_z(df):
     # robust z within each donor x condition, against the other active perturbations
     z = []
     for (dn, cn), g in df.groupby(["donor", "condition"]):

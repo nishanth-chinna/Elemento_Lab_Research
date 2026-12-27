@@ -6,11 +6,9 @@ import os
 import sys
 
 def lr_to_tag(value):
-    """Canonical compact directory tag for a learning rate. Python's float repr writes 1e-05
-    and 0.0001 while the runs are named 1e-5 and 1e-4, so the tag is derived from the parsed
-    float rather than the string as typed: --lr 1e-5, 1e-05 and 0.00001 then all land in ONE
-    directory instead of silently forking the grid into three.
-    """
+    """Canonical compact directory tag for a learning rate.
+
+    Derived from the parsed float, so --lr 1e-5, 1e-05 and 0.00001 all land in ONE directory."""
     mantissa, exponent = f"{float(value):e}".split("e")
     mantissa = mantissa.rstrip("0").rstrip(".")
     return f"{mantissa}e{int(exponent)}"
@@ -56,8 +54,8 @@ args = ap.parse_args()
 
 # Must match the finetune run exactly: the tag selects the GEARS dataset AND the
 # results directory the fine-tuned weights were written to.
-_dtag = args.data_tag.strip()
-DATA_NAME = f"cd4_perturb_{args.condition}" + (f"_{_dtag}" if _dtag else "")
+dtag = args.data_tag.strip()
+DATA_NAME = f"cd4_perturb_{args.condition}" + (f"_{dtag}" if dtag else "")
 
 
 # Canonicalised the same way the fine-tune script does, so this resolves to the directory
@@ -131,9 +129,7 @@ torch.backends.cudnn.deterministic = True
 torch.backends.cudnn.benchmark = False
 torch.use_deterministic_algorithms(True, warn_only=True)
 
-# =============================================================================
 # CONFIGURATION: edit paths here
-# =============================================================================
 
 # Suffix for the run directory. Finetune and predict share one directory per config, so a
 # reproducibility re-run needs its own; the tag has to reach the model path as well as the
@@ -145,12 +141,12 @@ if args.run_tag:
     run_suffix = f"_{args.run_tag}"
 
 # Group dir must match the analysis globs: results/cd4_perturb/scgpt/{v1,v2,v3,seeds,scgenept}/
-_grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (_dtag or "v1"))
-_res = f"../../../results/cd4_perturb/scgpt/{_grp}"
+grp = "scgenept" if using_scGenePT else ("seeds" if run_suffix else (dtag or "v1"))
+res = f"../../../results/cd4_perturb/scgpt/{grp}"
 if using_scGenePT:
-    FINETUNED_MODEL_DIR = Path(f"{_res}/{DATA_NAME}_scgenept_perturbation_results_{lr_tag}{run_suffix}/models")
+    FINETUNED_MODEL_DIR = Path(f"{res}/{DATA_NAME}_scgenept_perturbation_results_{lr_tag}{run_suffix}/models")
 else:
-    FINETUNED_MODEL_DIR = Path(f"{_res}/{DATA_NAME}_perturbation_results_{lr_tag}{run_suffix}/models")
+    FINETUNED_MODEL_DIR = Path(f"{res}/{DATA_NAME}_perturbation_results_{lr_tag}{run_suffix}/models")
 PRETRAINED_MODEL_DIR = Path("../../../scGPT_human")
 GEARS_DATA_DIR       = Path("../../../data/cd4_perturb_data/")
 CD4_LUAD_H5AD        = Path("../../../data/CD4_LUAD_data/CD4_raw_data.h5ad")
@@ -160,9 +156,9 @@ CD4_LUAD_H5AD        = Path("../../../data/CD4_LUAD_data/CD4_raw_data.h5ad")
 # directory is named without one and cannot collide with a fine-tuned run.
 arch_tag = "scgenept_" if using_scGenePT else ""
 if use_pretrained:
-    SAVE_DIR = Path(os.getcwd()) / f"{_res}/{DATA_NAME}_{arch_tag}pretrained_perturbation_results{run_suffix}"
+    SAVE_DIR = Path(os.getcwd()) / f"{res}/{DATA_NAME}_{arch_tag}pretrained_perturbation_results{run_suffix}"
 else:
-    SAVE_DIR = Path(os.getcwd()) / f"{_res}/{DATA_NAME}_{arch_tag}perturbation_results_{lr_tag}{run_suffix}"
+    SAVE_DIR = Path(os.getcwd()) / f"{res}/{DATA_NAME}_{arch_tag}perturbation_results_{lr_tag}{run_suffix}"
 if SMOKE_TEST:
     # Never write smoke-test output into a real results directory.
     SAVE_DIR = SAVE_DIR.parent / (SAVE_DIR.name + "_SMOKETEST")
@@ -190,9 +186,7 @@ CELL_TYPE_COL = "cell_type_fine"
 # composition noise cancels -- a small fixed pool beats a large resampled one.
 POOL_SIZE = 300
 
-# =============================================================================
 # SIGNATURE GENE LISTS
-# =============================================================================
 
 cytotoxicity_signature = ["PRF1", "GNLY", "NKG7", "GZMB", "GZMA", "GZMH", "CST7", "CTSW", "IFNG"]
 mem_eff_signature = ["IL7R", "CXCR3", "TBX21", "IFNG", "TNF", "CCL3", "CCL4", "GZMK", "CD40LG"]
@@ -243,9 +237,7 @@ candidate_genes = [
 candidate_genes = list(dict.fromkeys(candidate_genes))
 candidate_perts = [f"{g}+ctrl" for g in candidate_genes]
 
-# =============================================================================
 # OUTPUT DIRECTORIES
-# =============================================================================
 plots_save_dir                = SAVE_DIR / "CD4_LUAD/plots"
 signature_pert_results_save_dir = SAVE_DIR / "CD4_LUAD/signature_pert_results"
 for d in [plots_save_dir, signature_pert_results_save_dir]:
@@ -261,9 +253,7 @@ scg.utils.add_file_handler(logger, SAVE_DIR / "run_LUAD_scoring.log")
 logger.info(f"Running on {time.strftime('%Y-%m-%d %H:%M:%S')}")
 logger.info(f"Saving to: {SAVE_DIR}")
 
-# =============================================================================
 # 1. LOAD GEARS PERT_DATA
-# =============================================================================
 logger.info("Loading cd4_perturb pert_data...")
 pert_data = PertData(str(GEARS_DATA_DIR))
 pert_data.load(data_path=str(GEARS_DATA_DIR / DATA_NAME))
@@ -284,9 +274,7 @@ if missing_candidates:
                    f"({len(missing_candidates)}): {sorted(missing_candidates)}")
 logger.info(f"pert_gene_list length: {n_pert_genes}")
 
-# =============================================================================
 # 2. LOAD CD4 LUAD CONTROL DATA
-# =============================================================================
 logger.info("Loading CD4 LUAD control data...")
 CD4_ctrl_adata = sc.read_h5ad(CD4_LUAD_H5AD)
 CD4_ctrl_adata.var['gene_name'] = CD4_ctrl_adata.var_names
@@ -337,9 +325,7 @@ for i, gene in enumerate(pert_gene_list):
 logger.info(f"ctrl_mean_pert_space: shape={ctrl_mean_pert_space.shape}, "
             f"non-zero={np.count_nonzero(ctrl_mean_pert_space)}/{n_pert_genes}")
 
-# =============================================================================
 # 2b. PREPARE CD4 SCREEN CONTROL CELLS (in-distribution)
-# =============================================================================
 logger.info("Preparing CD4 screen control cells (in-distribution)...")
 screen_ctrl_mask_global      = pert_data.adata.obs['condition'] == 'ctrl'
 screen_ctrl_adata_full = pert_data.adata[screen_ctrl_mask_global].copy()
@@ -370,9 +356,7 @@ CELL_TYPE_GROUPS = {
 }
 
 
-# =============================================================================
 # 3. LOAD MODEL
-# =============================================================================
 logger.info("Loading model...")
 model_config_file = PRETRAINED_MODEL_DIR / "args.json"
 vocab_file        = PRETRAINED_MODEL_DIR / "vocab.json"
@@ -463,11 +447,9 @@ else:
     )
 
 def reconcile_qkv_naming(pretrained_dict, model_dict):
-    """
-    scGPT_human stores attention QKV as 'Wqkv.*'; standard nn.MultiheadAttention
-    uses 'in_proj_*'. Without reconciling, every layer's query/key/value input
-    projection silently fails the key match and does NOT load.
-    """
+    """Map scGPT_human's 'Wqkv.*' attention keys onto nn.MultiheadAttention's 'in_proj_*'.
+
+    Without this every layer's QKV projection silently fails the key match and does NOT load."""
     model_has_wqkv = any("Wqkv" in k for k in model_dict)
     ckpt_has_wqkv = any("Wqkv" in k for k in pretrained_dict)
     if ckpt_has_wqkv and not model_has_wqkv:
@@ -502,10 +484,8 @@ model.to(device)
 model.eval()
 
 
-# =============================================================================
 # 4. PREDICT FUNCTION
 # NOTE: uses the module-level CD4_ctrl_aligned, which is swapped per group below
-# =============================================================================
 CD4_ctrl_aligned       = CD4_ctrl_aligned_full        # default; overridden in stratification loop
 screen_ctrl_aligned = screen_ctrl_adata_full    # used by predict_screen()
 
@@ -515,13 +495,9 @@ CD4_ctrl_pool    = None
 screen_ctrl_pool = None
 
 def fixed_cell_sample(adata, pool_size: int, seed: int = RANDOM_SEED, label: str = ""):
-    """Draw a fixed, duplicate-free control-cell pool. gears'
-    create_cell_graph_dataset_for_prediction samples WITH replacement and redraws on every
-    call, so the REEP5/EMC7 baselines and each perturbation would see different cells and
-    sampling noise would add to every delta instead of cancelling; drawing once and reusing
-    makes the comparison paired. Sampling without replacement also means a pool of n is
-    really n distinct cells, where the gears default yields only ~63% unique.
-    """
+    """Draw a fixed, duplicate-free control-cell pool.
+
+    gears resamples WITH replacement on every call; drawing once makes every delta paired."""
     n = adata.n_obs
     k = min(pool_size, n)
     idx = np.sort(np.random.default_rng(seed).choice(n, size=k, replace=False))
@@ -530,10 +506,9 @@ def fixed_cell_sample(adata, pool_size: int, seed: int = RANDOM_SEED, label: str
     return adata[idx].copy()
 
 def cell_graphs_for(pert_gene, ctrl_adata, gene_names, device):
-    """Cell graphs for every cell in ctrl_adata, in order. Deterministic counterpart to
-    create_cell_graph_dataset_for_prediction: the pool is already fixed by fixed_cell_sample,
-    so this consumes all of it rather than resampling.
-    """
+    """Cell graphs for every cell in ctrl_adata, in order.
+
+    Deterministic counterpart to gears' sampler: consumes the fixed pool, never resamples."""
     gene_arr = np.array(gene_names)
     pert_idx = [int(np.where(gene_arr == p)[0][0]) for p in pert_gene]
     X = ctrl_adata.X
@@ -541,12 +516,9 @@ def cell_graphs_for(pert_gene, ctrl_adata, gene_names, device):
     return [create_cell_graph_for_prediction(x, pert_idx, pert_gene).to(device) for x in X]
 
 def predict_luad(pert_key: str) -> Optional[np.ndarray]:
-    """
-    Run model.pred_perturb for a single perturbation using the fixed CD4_ctrl_pool.
-    The pool is drawn once per group, so all perturbations and the REEP5/EMC7
-    baselines share the same cells.
-    Returns mean predicted expression in pert_data gene space, or None.
-    """
+    """Run model.pred_perturb for one perturbation using the fixed CD4_ctrl_pool.
+
+    Returns mean predicted expression in pert_data gene space, or None."""
     aligned_gene_list = CD4_ctrl_pool.var['gene_name'].tolist()
     pert_gene_only    = [pert_key.split('+')[0]]
 
@@ -607,11 +579,9 @@ def predict_luad(pert_key: str) -> Optional[np.ndarray]:
         return None
 
 def predict_screen(pert_key: str) -> Optional[np.ndarray]:
-    """
-    Run model.pred_perturb using the fixed CD4 screen ctrl pool (in-distribution).
-    CD4 screen ctrl is already in pert_data gene space, so output is always
-    shape (n_pert_genes,) with no partial-vector remapping needed.
-    """
+    """Run model.pred_perturb using the fixed CD4 screen ctrl pool (in-distribution).
+
+    Screen ctrl is already in pert_data gene space, so no partial-vector remapping is needed."""
     screen_gene_list  = screen_ctrl_pool.var['gene_name'].tolist()
     pert_gene_only = [pert_key.split('+')[0]]
     for g in pert_gene_only:
@@ -647,42 +617,8 @@ def predict_screen(pert_key: str) -> Optional[np.ndarray]:
         logger.warning(f"  Unexpected CD4 screen pred shape {raw_pred.shape} for {pert_key}")
         return None
 
-# =============================================================================
 # 5. AUCELL SCORING  (this script's only scoring; no z-scores, no d-scores)
-# =============================================================================
-# Why this script exists, and what it deliberately does NOT do.
-#
-# The original predict script scores panels as MEANS of panel-gene expression and then
-# normalises those means -- z-scores across perturbations, Cohen's d, net axes. Three
-# problems with that, all measured on the real data:
-#   * A mean over panel genes is dominated by its best-expressed members. In the measured
-#     CD4 data LAG3/HAVCR2/CTLA4 (86/77/72% detection) set the score and TOX/LAYN (2/3%)
-#     contribute almost nothing, so a "panel" is really two or three genes.
-#   * z-scoring divides by a spread estimate that COLLAPSES for a sparse panel. On the
-#     measured data clean3 had a MAD of exactly 0 in one file and max |z| of 1590, and its
-#     top hits were keratin and HOX genes -- divide-by-near-zero artefacts.
-#   * Those normalisations are across perturbations, so a perturbation's score depends on
-#     which other perturbations were in the run.
-#
-# AUCell has none of those properties: it is computed per cell, independently of every
-# other cell and every other perturbation, by ranking the signature genes WITHIN that
-# cell's own profile. Nothing is divided by a spread, and a lowly-expressed gene
-# contributes on equal terms with a highly-expressed one because only rank matters.
-#
-# CD4 SCREEN PREDICTIONS ONLY, not LUAD. scGPT ignores the LUAD basal cells and emits the
-# training profile -- 99.7% of a LUAD delta is a constant shared across perturbations --
-# so AUCell over LUAD predictions would score one profile several hundred times. The
-# CD4 screen ctrl pool is in-distribution and is where perturbation-specific variation lives.
-#
-# TWO DIFFERENCES FROM THE MEASURED-DATA SCORER (aucell_exhaustion.py), both forced by the
-# data and both of which make the VALUES incomparable between the two while leaving the
-# RANKINGS comparable:
-#   1. Measured counts are integers, so that scorer ranks via an integer histogram. Model
-#      output is continuous log-normalised expression (min 0.002, median 0.14, max 4.58);
-#      rounding it to integers would leave ~5 distinct levels and destroy rank resolution.
-#      Here ranking is by argsort, which is exact and cheap at POOL_SIZE cells.
-#   2. Measured data is sparse and AUCell ranks within DETECTED genes. Predictions are
-#      dense -- every gene has a nonzero value -- so maxRank is 5% of the whole gene space.
+# AUCell only: rank-based, so it is not dominated by the best-expressed panel genes.
 
 # maxRank as a fraction of the gene space. 0.05 is the AUCell default and is what the
 # measured-data scorer uses, but it is WRONG for model predictions: a smoke test showed
@@ -714,14 +650,7 @@ def aucell_dense(cells: np.ndarray, sig_cols: List[int],
                  max_rank_frac: float = AUCELL_MAX_RANK_FRAC) -> np.ndarray:
     """AUCell for a dense (n_cells, n_genes) matrix of continuous predictions.
 
-    AUC = sum over signature genes inside the top maxRank of (maxRank - rank + 1),
-    divided by maxRank * n_sig, so it lies in [0, 1] and is comparable across
-    perturbations scored on the same signature.
-
-    Ties are given their midpoint rank. Predictions are continuous so exact ties are rare,
-    but the ctrl pool can repeat values and a tie-break by column order would make the
-    score depend on gene ordering.
-    """
+    Ties take their midpoint rank, so the score cannot depend on gene column order."""
     n_cells, n_genes = cells.shape
     nsig = len(sig_cols)
     out = np.zeros(n_cells, dtype=np.float32)
@@ -769,26 +698,22 @@ def aucell_dense(cells: np.ndarray, sig_cols: List[int],
 # a size-matched random-set score removes it; what survives is what the panel adds over
 # any arbitrary set of the same size.
 N_NULL_SETS = 30
-_null_rng = np.random.default_rng(RANDOM_SEED)
-_NULL_SETS: Dict[int, List[List[int]]] = {}
+null_rng = np.random.default_rng(RANDOM_SEED)
+NULL_SETS: Dict[int, List[List[int]]] = {}
 
 
 def null_sets_for(size: int, n_genes: int) -> List[List[int]]:
-    if size not in _NULL_SETS:
-        _NULL_SETS[size] = [sorted(_null_rng.choice(n_genes, size=size, replace=False).tolist())
+    if size not in NULL_SETS:
+        NULL_SETS[size] = [sorted(null_rng.choice(n_genes, size=size, replace=False).tolist())
                             for _ in range(N_NULL_SETS)]
-    return _NULL_SETS[size]
+    return NULL_SETS[size]
 
 
 def aucell_for_cells(cells: np.ndarray, gene_list: List[str],
                      ko_gene: Optional[str] = None) -> Dict[str, float]:
     """Mean AUCell per signature for one perturbation's cell pool.
 
-    LEAVE-ONE-OUT: if the knocked-out gene is itself a member of a signature it is dropped
-    from that signature, exactly as loo_indices does for the panel means. Without it the
-    panel scores its own knockdown -- on the measured data LAG3 knockout ranked 6th on
-    exh8e, a panel containing LAG3.
-    """
+    LEAVE-ONE-OUT: the knocked-out gene is dropped from any signature containing it."""
     idx = {g: i for i, g in enumerate(gene_list)}
     res = {}
     for name, genes in AUCELL_SIGS.items():
@@ -830,9 +755,7 @@ def aucell_for_cells(cells: np.ndarray, gene_list: List[str],
     return res
 
 
-# =============================================================================
 # 6. BUILD THE CELL POOL AND THE PERTURBATION LIST
-# =============================================================================
 # The pool is drawn ONCE, exactly as the original script does, so every perturbation and
 # every baseline is predicted on the same cells and the deltas are paired.
 screen_ctrl_pool = fixed_cell_sample(screen_ctrl_aligned, POOL_SIZE, label="CD4 screen ctrl")
@@ -847,20 +770,17 @@ all_perts_in_data = [p for p in pert_data.adata.obs["condition"].unique()
 # MAX_PERTS caps the loop for a smoke test. Set as an environment variable rather than a
 # flag because argparse already ran, inside the setup copied verbatim from the original
 # predict script -- adding a flag there would mean diverging from it.
-_cap = int(os.environ.get("MAX_PERTS", "0"))
-if _cap:
-    all_perts_in_data = all_perts_in_data[:_cap]
-    logger.info(f"MAX_PERTS={_cap}: smoke test, scoring only the first {_cap}")
+cap = int(os.environ.get("MAX_PERTS", "0"))
+if cap:
+    all_perts_in_data = all_perts_in_data[:cap]
+    logger.info(f"MAX_PERTS={cap}: smoke test, scoring only the first {cap}")
 logger.info(f"In-dataset perturbations: {len(all_perts_in_data)}")
 
 
 def predict_screen_cells(pert_key: str) -> Optional[np.ndarray]:
     """Per-cell predictions for the CD4 screen ctrl pool: (n_cells, n_pert_genes).
 
-    Identical to predict_screen() except that it returns the FULL per-cell matrix instead
-    of collapsing it to a mean. That matrix already existed inside predict_screen and was
-    discarded; AUCell needs it, because the score is a rank taken within each cell.
-    """
+    As predict_screen() but returns the full matrix: AUCell ranks within each cell."""
     gene = pert_key.split("+")[0]
     if gene not in screen_gene_list:
         logger.warning(f"  '{gene}' not in CD4 screen ctrl gene list, skipping {pert_key}")
@@ -884,19 +804,14 @@ def predict_screen_cells(pert_key: str) -> Optional[np.ndarray]:
     return np.concatenate(preds, axis=0)
 
 
-# =============================================================================
 # 7. SCORE
-# =============================================================================
 out_dir = SAVE_DIR / "cd4_perturb_ctrl" / "aucell"
 out_dir.mkdir(parents=True, exist_ok=True)
 
 def rank_diagnostic(cells: np.ndarray, gene_list: List[str], label: str) -> None:
     """Where do the panel genes actually rank? Decides maxRank instead of assuming it.
 
-    AUCell only counts a gene if it falls inside the top maxRank of the cell's profile, so
-    a panel whose members all rank below that threshold scores exactly 0 for every
-    perturbation and is silently useless.
-    """
+    A panel whose members all fall below maxRank scores exactly 0 and is silently useless."""
     idx = {g: i for i, g in enumerate(gene_list)}
     want = sorted({g for v in AUCELL_SIGS.values() for g in v})
     order = np.argsort(-cells, axis=1, kind="stable")
