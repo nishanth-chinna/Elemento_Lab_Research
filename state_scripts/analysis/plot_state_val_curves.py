@@ -45,13 +45,11 @@ def main():
     fig, ax = plt.subplots(1, 1, figsize=(7.5, 4.8))
     for k, v in data.items():
         c = COL[k]
-        ax.plot(v.step, v.val_loss, lw=1.1, color=c, alpha=.85, label=k)
         i = int(v.val_loss.idxmin())
+        ax.plot(v.step, v.val_loss, lw=1.1, color=c, alpha=.85,
+                label=f"{k}   min {v.val_loss[i]:.4f} @ {int(v.step[i]):,}")
         ax.scatter([v.step[i]], [v.val_loss[i]], s=55, color=c, zorder=5,
                    edgecolor="white", linewidth=1.2)
-        ax.annotate(f"min {v.val_loss[i]:.4f}\n@ {int(v.step[i]):,}",
-                    (v.step[i], v.val_loss[i]), textcoords="offset points",
-                    xytext=(8, 10), fontsize=8, color=c)
     ax.set(xlabel="step", ylabel="val_loss (energy distance)",
            title="STATE validation loss -- protected axis, fewshot 70-15-15")
     ax.legend(fontsize=8, frameon=False)
