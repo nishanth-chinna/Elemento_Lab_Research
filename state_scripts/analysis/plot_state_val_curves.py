@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNS = {"A donor-controlled, bs8": "protected"}
-COL = {"A donor-controlled, bs8": "#2f6f9f"}
+RUNS = {"donor-controlled, bs8, 150k": "protected_150k"}
+COL = {"donor-controlled, bs8, 150k": "#2f6f9f"}
 
 
 def load(run):
@@ -29,14 +29,6 @@ def load(run):
     if "val_loss" not in d.columns:
         return None
     return d[["step", "val_loss"]].dropna().reset_index(drop=True)
-
-
-def last_improvement(v, rel=0.005):
-    best, step = np.inf, None
-    for _, r in v.iterrows():
-        if r.val_loss < best * (1 - rel):
-            best, step = r.val_loss, int(r.step)
-    return step
 
 
 def main():
@@ -60,24 +52,20 @@ def main():
         ax.annotate(f"min {v.val_loss[i]:.4f}\n@ {int(v.step[i]):,}",
                     (v.step[i], v.val_loss[i]), textcoords="offset points",
                     xytext=(8, 10), fontsize=8, color=c)
-        li = last_improvement(v)
-        if li:
-            ax.axvline(li, color=c, ls=":", lw=1, alpha=.65)
     ax.set(xlabel="step", ylabel="val_loss (energy distance)",
            title="STATE validation loss -- protected axis, fewshot 70-15-15")
     ax.legend(fontsize=8, frameon=False)
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(alpha=.18, lw=.6)
-    fig.text(.5, -.02, "dotted line = last >0.5% improvement. val_loss is a distributional "
-             "loss and can be minimised by a generic response; it is a budget guide, not "
-             "evidence of perturbation specificity.", ha="center", fontsize=7.5, color="#555")
+    fig.text(.5, -.02, "val_loss is a distributional loss and can be minimised by a generic "
+             "response; it is a budget guide, not evidence of perturbation specificity.",
+             ha="center", fontsize=7.5, color="#555")
     fig.tight_layout()
     fig.savefig(out, dpi=165, bbox_inches="tight")
     print(f"wrote {out}")
     for k, v in data.items():
         i = int(v.val_loss.idxmin())
         print(f"  {k}: min {v.val_loss[i]:.4f} @ {int(v.step[i]):,}; "
-              f"last >0.5% improvement @ {last_improvement(v):,}; "
               f"end {v.val_loss.iloc[-1]:.4f} @ {int(v.step.iloc[-1]):,}")
 
 
